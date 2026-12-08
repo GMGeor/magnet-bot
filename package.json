@@ -5,7 +5,7 @@
   "description": "Magnet-Bot — educational magnet physics puzzle game (Web, PWA & Android)",
   "scripts": {
     "test": "node tests/verify.cjs",
-    "lint:syntax": "node --check www/js/i18n.js && node --check www/js/platform.js && node --check www/js/levels.js && node --check www/js/engine.js && node --check www/js/sound.js && node --check www/js/game.js",
+    "lint:syntax": "node --check www/js/i18n.js && node --check www/js/platform.js && node --check www/js/levels.js && node --check www/js/engine.js && node --check www/js/sound.js && node --check www/js/game.js && node --check www/sw.js",
     "dev": "npx --yes serve www",
     "cap:add-android": "cap add android",
     "cap:sync": "cap sync android",

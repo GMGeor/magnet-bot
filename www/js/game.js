@@ -11,8 +11,36 @@
   var STORAGE_LANG = 'magnetbot_lang_v2';
   var STORAGE_SKIN = 'magnetbot_skin_v2';
   var STORAGE_SEEN_NOTES = 'magnetbot_notes_v2';
+  var STORAGE_ERROR_LOG = 'magnetbot_error_log_v2';
   var STEP_MS = 85;
   var COMPASS_MS = 170;
+
+  var runtimeErrorLog = [];
+  window.__magnetBotErrorLog = runtimeErrorLog;
+
+  function logRuntimeError(source, err) {
+    var msg = err && err.message ? String(err.message) : String(err || 'Unknown error');
+    runtimeErrorLog.push({
+      time: new Date().toISOString(),
+      source: source,
+      message: msg
+    });
+    if (runtimeErrorLog.length > 20) {
+      runtimeErrorLog.shift();
+    }
+    Platform.storage.set(STORAGE_ERROR_LOG, runtimeErrorLog);
+    if (typeof console !== 'undefined' && console.error) {
+      console.error('[Magnet-Bot]', source, err);
+    }
+  }
+
+  window.addEventListener('error', function (e) {
+    logRuntimeError('window.error', (e && (e.error || e.message)) || 'Script error');
+  });
+
+  window.addEventListener('unhandledrejection', function (e) {
+    logRuntimeError('unhandledrejection', e ? e.reason : 'Promise rejected');
+  });
 
   var DIR_ANGLES = {
     E: 0,
@@ -354,11 +382,15 @@
 
   function resizeCanvas() {
     if (!levelData) return;
-    var availW = Math.max(260, (boardWrap.clientWidth || 720) - 20);
-    var maxH = Math.min(440, Math.max(240, window.innerHeight - 380));
+    boardPad = window.innerWidth <= 480 ? 6 : 12;
+    var wrapPad = window.innerWidth <= 480 ? 12 : 20;
+    var availW = Math.max(220, (boardWrap.clientWidth || (window.innerWidth - 24)) - wrapPad);
+    var maxH = window.innerWidth <= 640
+      ? Math.min(460, Math.max(220, Math.floor(window.innerHeight * 0.48)))
+      : Math.min(440, Math.max(240, window.innerHeight - 380));
     var tW = Math.floor((availW - boardPad * 2) / levelData.W);
     var tH = Math.floor((maxH - boardPad * 2) / levelData.H);
-    tileSize = Math.max(38, Math.min(72, Math.min(tW, tH)));
+    tileSize = Math.max(28, Math.min(72, Math.min(tW, tH)));
 
     cssW = levelData.W * tileSize + boardPad * 2;
     cssH = levelData.H * tileSize + boardPad * 2;
@@ -683,7 +715,7 @@
       targetCompasses: res.compasses,
       segCount: segCount,
       totalDuration: Math.max(res.compassRotated ? COMPASS_MS : STEP_MS, segCount * STEP_MS),
-      startTime: now,
+      startTime: null,
       playedDoorSound: false,
       res: res
     };
@@ -786,8 +818,11 @@
 
   function pxToTile(clientX, clientY) {
     var rect = canvas.getBoundingClientRect();
-    var x = clientX - rect.left - boardPad;
-    var y = clientY - rect.top - boardPad;
+    if (!rect.width || !rect.height) return null;
+    var scaleX = cssW / rect.width;
+    var scaleY = cssH / rect.height;
+    var x = (clientX - rect.left) * scaleX - boardPad;
+    var y = (clientY - rect.top) * scaleY - boardPad;
     var gx = Math.floor(x / tileSize);
     var gy = Math.floor(y / tileSize);
     if (gx < 0 || gx >= levelData.W || gy < 0 || gy >= levelData.H) return null;
@@ -1124,7 +1159,7 @@
     var cx = px + s / 2;
     var cy = py + s / 2;
 
-    var shakeX = isNoMove ? Math.sin((now - isNoMove.start) * 0.06) * 4 : 0;
+    var shakeX = isNoMove ? Math.sin(Math.max(0, now - isNoMove.start) * 0.06) * 4 : 0;
 
     ctx.save();
     ctx.translate(shakeX, 0);
@@ -1484,207 +1519,228 @@
   }
 
   function renderFrame(now) {
-    if (!levelData) {
-      requestAnimationFrame(renderFrame);
-      return;
-    }
+    var ctxSaved = false;
+    try {
+      if (!levelData) return;
 
-    var ts = typeof now === 'number' ? now : performance.now();
-    var pal = getThemePalette();
+      var ts = typeof now === 'number' ? now : performance.now();
+      var pal = getThemePalette();
 
-    var drawState = currentState;
-    var lookDx = 0;
-    var lookDy = 0;
-    var compassAngles = [];
+      var drawState = currentState;
+      var lookDx = 0;
+      var lookDy = 0;
+      var compassAngles = [];
 
-    if (activeAnim) {
-      var elapsed = ts - activeAnim.startTime;
-      if (elapsed >= activeAnim.totalDuration) {
-        finalizeAnimation(activeAnim, ts);
-        drawState = currentState;
-      } else {
-        var progress = elapsed / STEP_MS;
-        var seg = Math.min(activeAnim.segCount - 1, Math.floor(progress));
-        var t = Math.min(1, progress - seg);
-        var fA = activeAnim.frames[seg];
-        var fB = activeAnim.frames[seg + 1];
-
-        if (fB.doorOpen && !fA.doorOpen && !activeAnim.playedDoorSound) {
-          activeAnim.playedDoorSound = true;
-          Sound.playDoorOpen();
+      if (activeAnim) {
+        if (activeAnim.startTime === null) {
+          activeAnim.startTime = ts;
         }
+        var elapsed = Math.max(0, ts - activeAnim.startTime);
+        if (elapsed >= activeAnim.totalDuration) {
+          finalizeAnimation(activeAnim, ts);
+          drawState = currentState;
+        } else {
+          var progress = elapsed / STEP_MS;
+          var seg = Math.max(0, Math.min(activeAnim.segCount - 1, Math.floor(progress)));
+          var t = Math.max(0, Math.min(1, progress - seg));
+          var fA = activeAnim.frames[seg];
+          var fB = activeAnim.frames[seg + 1];
 
-        var bx = fA.bot.x + (fB.bot.x - fA.bot.x) * t;
-        var by = fA.bot.y + (fB.bot.y - fA.bot.y) * t;
-        lookDx = Math.sign(fB.bot.x - fA.bot.x);
-        lookDy = Math.sign(fB.bot.y - fA.bot.y);
+          if (!fA || !fB) {
+            finalizeAnimation(activeAnim, ts);
+            drawState = currentState;
+          } else {
+            if (fB.doorOpen && !fA.doorOpen && !activeAnim.playedDoorSound) {
+              activeAnim.playedDoorSound = true;
+              Sound.playDoorOpen();
+            }
 
-        var interpBlocks = [];
-        for (var bi = 0; bi < fA.blocks.length; bi++) {
-          interpBlocks.push({
-            kind: fA.blocks[bi].kind,
-            x: fA.blocks[bi].x + (fB.blocks[bi].x - fA.blocks[bi].x) * t,
-            y: fA.blocks[bi].y + (fB.blocks[bi].y - fA.blocks[bi].y) * t
-          });
-        }
+            var bx = fA.bot.x + (fB.bot.x - fA.bot.x) * t;
+            var by = fA.bot.y + (fB.bot.y - fA.bot.y) * t;
+            lookDx = Math.sign(fB.bot.x - fA.bot.x);
+            lookDy = Math.sign(fB.bot.y - fA.bot.y);
 
-        var ct = Math.min(1, elapsed / COMPASS_MS);
-        for (var ci = 0; ci < activeAnim.startCompasses.length; ci++) {
-          compassAngles.push(
-            interpAngle(activeAnim.startCompasses[ci].dir, activeAnim.targetCompasses[ci].dir, ct)
-          );
-        }
+            var interpBlocks = [];
+            for (var bi = 0; bi < fA.blocks.length; bi++) {
+              interpBlocks.push({
+                kind: fA.blocks[bi].kind,
+                x: fA.blocks[bi].x + (fB.blocks[bi].x - fA.blocks[bi].x) * t,
+                y: fA.blocks[bi].y + (fB.blocks[bi].y - fA.blocks[bi].y) * t
+              });
+            }
 
-        drawState = {
-          bot: { x: bx, y: by, pol: fA.bot.pol },
-          blocks: interpBlocks,
-          compasses: activeAnim.targetCompasses,
-          doorOpen: fA.doorOpen || fB.doorOpen
-        };
-      }
-    }
+            var ct = Math.max(0, Math.min(1, elapsed / COMPASS_MS));
+            for (var ci = 0; ci < activeAnim.startCompasses.length; ci++) {
+              compassAngles.push(
+                interpAngle(activeAnim.startCompasses[ci].dir, activeAnim.targetCompasses[ci].dir, ct)
+              );
+            }
 
-    if (compassAngles.length === 0) {
-      for (var cIdx = 0; cIdx < drawState.compasses.length; cIdx++) {
-        compassAngles.push(DIR_ANGLES[drawState.compasses[cIdx].dir]);
-      }
-    }
-
-    var doorOpen = typeof drawState.doorOpen === 'boolean'
-      ? drawState.doorOpen
-      : Engine.isDoorOpen(levelData.grid, currentState);
-
-    var previewData = (hoveredMagnet && !activeAnim && !isWon && !isZapped)
-      ? Engine.getPreviewEffects(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y)
-      : null;
-
-    ctx.clearRect(0, 0, cssW, cssH);
-    ctx.save();
-
-    if (shakeTime && ts - shakeTime < 350) {
-      var mag = (1 - (ts - shakeTime) / 350) * 6;
-      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
-    }
-
-    roundRectPath(0, 0, cssW, cssH, 12);
-    ctx.fillStyle = pal.boardBg;
-    ctx.fill();
-
-    for (var y = 0; y < levelData.H; y++) {
-      for (var x = 0; x < levelData.W; x++) {
-        var ch = levelData.grid[y][x];
-        var pos = tileToPx(x, y);
-
-        if (ch === '#') {
-          drawWall(pos.x, pos.y, tileSize, pal);
-          continue;
-        }
-
-        ctx.fillStyle = (x + y) % 2 === 0 ? pal.floorA : pal.floorB;
-        ctx.fillRect(pos.x, pos.y, tileSize, tileSize);
-        ctx.strokeStyle = pal.floorGrid;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, tileSize - 1, tileSize - 1);
-
-        ctx.fillStyle = pal.floorBolt;
-        ctx.fillRect(pos.x + 4, pos.y + 4, 2, 2);
-        ctx.fillRect(pos.x + tileSize - 6, pos.y + tileSize - 6, 2, 2);
-
-        if (ch === '=') {
-          drawGlassWall(pos.x, pos.y, tileSize);
-        } else if (ch === 'U') {
-          drawCopperPad(pos.x, pos.y, tileSize, ts);
-        } else if (ch === 'G') {
-          drawGoal(pos.x, pos.y, tileSize, ts);
-        } else if (ch === 'X') {
-          drawHazard(pos.x, pos.y, tileSize, ts, pal);
-        } else if (ch === 'B') {
-          var pressed =
-            (Math.round(drawState.bot.x) === x && Math.round(drawState.bot.y) === y) ||
-            drawState.blocks.some(function (b) {
-              return Math.round(b.x) === x && Math.round(b.y) === y;
-            });
-          drawButtonTile(pos.x, pos.y, tileSize, pressed, pal);
-        } else if (ch === 'D') {
-          drawDoorTile(pos.x, pos.y, tileSize, doorOpen, ts);
-        } else if (ch === 'P') {
-          drawPolarityPad(pos.x, pos.y, tileSize, ts);
-        }
-      }
-    }
-
-    drawPreviewOverlay(ts, previewData);
-
-    for (var kIdx = 0; kIdx < drawState.compasses.length; kIdx++) {
-      var cp = drawState.compasses[kIdx];
-      var kPos = tileToPx(cp.x, cp.y);
-      var pDir = null;
-      if (previewData) {
-        for (var pi = 0; pi < previewData.compassPreviews.length; pi++) {
-          if (previewData.compassPreviews[pi].x === cp.x && previewData.compassPreviews[pi].y === cp.y) {
-            pDir = previewData.compassPreviews[pi].toDir;
-            break;
+            drawState = {
+              bot: { x: bx, y: by, pol: fA.bot.pol },
+              blocks: interpBlocks,
+              compasses: activeAnim.targetCompasses,
+              doorOpen: fA.doorOpen || fB.doorOpen
+            };
           }
         }
       }
-      drawCompass(kPos.x, kPos.y, tileSize, compassAngles[kIdx], cp.target, cp.dir === cp.target, pDir);
-    }
 
-    for (var mi = 0; mi < levelData.magnets.length; mi++) {
-      var m = levelData.magnets[mi];
-      var mPos = tileToPx(m.x, m.y);
-      var isHov = hoveredMagnet && hoveredMagnet.x === m.x && hoveredMagnet.y === m.y;
-      var isHint = hintMagnet && hintMagnet.x === m.x && hintMagnet.y === m.y;
-      var flash = noMoveFlash && noMoveFlash.x === m.x && noMoveFlash.y === m.y && (ts - noMoveFlash.start < 280)
-        ? noMoveFlash
+      if (compassAngles.length === 0) {
+        for (var cIdx = 0; cIdx < drawState.compasses.length; cIdx++) {
+          compassAngles.push(DIR_ANGLES[drawState.compasses[cIdx].dir]);
+        }
+      }
+
+      var doorOpen = typeof drawState.doorOpen === 'boolean'
+        ? drawState.doorOpen
+        : Engine.isDoorOpen(levelData.grid, currentState);
+
+      var previewData = (hoveredMagnet && !activeAnim && !isWon && !isZapped)
+        ? Engine.getPreviewEffects(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y)
         : null;
-      drawMagnet(mPos.x, mPos.y, tileSize, m.type, isHov, isHint, flash, ts);
-    }
 
-    for (var pri = pulseRings.length - 1; pri >= 0; pri--) {
-      var ring = pulseRings[pri];
-      var age = ts - ring.start;
-      if (age > 450) {
-        pulseRings.splice(pri, 1);
-        continue;
-      }
-      var prog = age / 450;
-      var rp = tileToPx(ring.x, ring.y);
+      ctx.clearRect(0, 0, cssW, cssH);
       ctx.save();
-      ctx.strokeStyle = ring.color;
-      ctx.globalAlpha = 1 - prog;
-      ctx.lineWidth = 4 * (1 - prog) + 1;
-      ctx.beginPath();
-      ctx.arc(rp.x + tileSize / 2, rp.y + tileSize / 2, tileSize * (0.4 + prog * 1.4), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+      ctxSaved = true;
 
-    for (var bi2 = 0; bi2 < drawState.blocks.length; bi2++) {
-      drawBlock(drawState.blocks[bi2], tileSize);
-    }
-
-    drawBot(drawState.bot.x, drawState.bot.y, drawState.bot.pol, tileSize, ts, lookDx, lookDy);
-
-    for (var pti = particles.length - 1; pti >= 0; pti--) {
-      var pt = particles[pti];
-      var pAge = (ts - pt.start) / 1000;
-      if (pAge * 1000 > pt.life) {
-        particles.splice(pti, 1);
-        continue;
+      var shakeAge = shakeTime ? (ts - shakeTime) : -1;
+      if (shakeTime && shakeAge >= 0 && shakeAge < 350) {
+        var mag = (1 - shakeAge / 350) * 6;
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
       }
-      var alpha = 1 - (pAge * 1000) / pt.life;
-      var ppx = pt.x + pt.vx * pAge;
-      var ppy = pt.y + pt.vy * pAge + 0.5 * (pt.gravity || 0) * pAge * pAge;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, alpha);
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(ppx - pt.size / 2, ppy - pt.size / 2, pt.size, pt.size);
-      ctx.restore();
-    }
 
-    ctx.restore();
-    requestAnimationFrame(renderFrame);
+      roundRectPath(0, 0, cssW, cssH, 12);
+      ctx.fillStyle = pal.boardBg;
+      ctx.fill();
+
+      for (var y = 0; y < levelData.H; y++) {
+        for (var x = 0; x < levelData.W; x++) {
+          var ch = levelData.grid[y][x];
+          var pos = tileToPx(x, y);
+
+          if (ch === '#') {
+            drawWall(pos.x, pos.y, tileSize, pal);
+            continue;
+          }
+
+          ctx.fillStyle = (x + y) % 2 === 0 ? pal.floorA : pal.floorB;
+          ctx.fillRect(pos.x, pos.y, tileSize, tileSize);
+          ctx.strokeStyle = pal.floorGrid;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, tileSize - 1, tileSize - 1);
+
+          ctx.fillStyle = pal.floorBolt;
+          ctx.fillRect(pos.x + 4, pos.y + 4, 2, 2);
+          ctx.fillRect(pos.x + tileSize - 6, pos.y + tileSize - 6, 2, 2);
+
+          if (ch === '=') {
+            drawGlassWall(pos.x, pos.y, tileSize);
+          } else if (ch === 'U') {
+            drawCopperPad(pos.x, pos.y, tileSize, ts);
+          } else if (ch === 'G') {
+            drawGoal(pos.x, pos.y, tileSize, ts);
+          } else if (ch === 'X') {
+            drawHazard(pos.x, pos.y, tileSize, ts, pal);
+          } else if (ch === 'B') {
+            var pressed =
+              (Math.round(drawState.bot.x) === x && Math.round(drawState.bot.y) === y) ||
+              drawState.blocks.some(function (b) {
+                return Math.round(b.x) === x && Math.round(b.y) === y;
+              });
+            drawButtonTile(pos.x, pos.y, tileSize, pressed, pal);
+          } else if (ch === 'D') {
+            drawDoorTile(pos.x, pos.y, tileSize, doorOpen, ts);
+          } else if (ch === 'P') {
+            drawPolarityPad(pos.x, pos.y, tileSize, ts);
+          }
+        }
+      }
+
+      drawPreviewOverlay(ts, previewData);
+
+      for (var kIdx = 0; kIdx < drawState.compasses.length; kIdx++) {
+        var cp = drawState.compasses[kIdx];
+        var kPos = tileToPx(cp.x, cp.y);
+        var pDir = null;
+        if (previewData) {
+          for (var pi = 0; pi < previewData.compassPreviews.length; pi++) {
+            if (previewData.compassPreviews[pi].x === cp.x && previewData.compassPreviews[pi].y === cp.y) {
+              pDir = previewData.compassPreviews[pi].toDir;
+              break;
+            }
+          }
+        }
+        drawCompass(kPos.x, kPos.y, tileSize, compassAngles[kIdx], cp.target, cp.dir === cp.target, pDir);
+      }
+
+      for (var mi = 0; mi < levelData.magnets.length; mi++) {
+        var m = levelData.magnets[mi];
+        var mPos = tileToPx(m.x, m.y);
+        var isHov = hoveredMagnet && hoveredMagnet.x === m.x && hoveredMagnet.y === m.y;
+        var isHint = hintMagnet && hintMagnet.x === m.x && hintMagnet.y === m.y;
+        var flash = noMoveFlash && noMoveFlash.x === m.x && noMoveFlash.y === m.y && (ts - noMoveFlash.start < 280)
+          ? noMoveFlash
+          : null;
+        drawMagnet(mPos.x, mPos.y, tileSize, m.type, isHov, isHint, flash, ts);
+      }
+
+      for (var pri = pulseRings.length - 1; pri >= 0; pri--) {
+        var ring = pulseRings[pri];
+        var age = Math.max(0, ts - ring.start);
+        if (age > 450) {
+          pulseRings.splice(pri, 1);
+          continue;
+        }
+        var prog = age / 450;
+        var rp = tileToPx(ring.x, ring.y);
+        ctx.save();
+        ctx.strokeStyle = ring.color;
+        ctx.globalAlpha = 1 - prog;
+        ctx.lineWidth = 4 * (1 - prog) + 1;
+        ctx.beginPath();
+        ctx.arc(rp.x + tileSize / 2, rp.y + tileSize / 2, tileSize * (0.4 + prog * 1.4), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (var bi2 = 0; bi2 < drawState.blocks.length; bi2++) {
+        drawBlock(drawState.blocks[bi2], tileSize);
+      }
+
+      drawBot(drawState.bot.x, drawState.bot.y, drawState.bot.pol, tileSize, ts, lookDx, lookDy);
+
+      for (var pti = particles.length - 1; pti >= 0; pti--) {
+        var pt = particles[pti];
+        var pAge = Math.max(0, (ts - pt.start) / 1000);
+        if (pAge * 1000 > pt.life) {
+          particles.splice(pti, 1);
+          continue;
+        }
+        var alpha = 1 - (pAge * 1000) / pt.life;
+        var ppx = pt.x + pt.vx * pAge;
+        var ppy = pt.y + pt.vy * pAge + 0.5 * (pt.gravity || 0) * pAge * pAge;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(ppx - pt.size / 2, ppy - pt.size / 2, pt.size, pt.size);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      ctxSaved = false;
+    } catch (err) {
+      if (ctxSaved) {
+        try { ctx.restore(); } catch (e) {}
+      }
+      logRuntimeError('renderFrame', err);
+      if (activeAnim) {
+        activeAnim = null;
+        updateHUD();
+      }
+    } finally {
+      requestAnimationFrame(renderFrame);
+    }
   }
 
   function clearActivePointer() {
@@ -1872,6 +1928,9 @@
   });
 
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', function () {
+    setTimeout(resizeCanvas, 120);
+  });
   window.addEventListener('themechange', function () {});
 
   updateAllLabels();

@@ -19,8 +19,17 @@ function testWebAssets() {
   const manifest = JSON.parse(fs.readFileSync(path.join(wwwDir, 'manifest.json'), 'utf8'));
   assert.strictEqual(manifest.display, 'standalone', 'Manifest must use standalone display');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest must define icons');
+  const iconSrcs = manifest.icons.map(i => i.src);
+  assert.ok(iconSrcs.includes('icon-192.png'), 'Manifest must define icon-192.png');
+  assert.ok(iconSrcs.includes('icon-512.png'), 'Manifest must define icon-512.png');
+
+  for (const pwaFile of ['sw.js', 'icon-192.png', 'icon-512.png', '.nojekyll']) {
+    assert.ok(fs.existsSync(path.join(wwwDir, pwaFile)), `Missing PWA file www/${pwaFile}`);
+  }
 
   const html = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
+  assert.ok(html.includes('apple-touch-icon'), 'index.html missing apple-touch-icon');
+  assert.ok(html.includes('sw.js'), 'index.html missing sw.js registration');
   for (const scriptName of ['js/i18n.js', 'js/platform.js', 'js/levels.js', 'js/engine.js', 'js/sound.js', 'js/game.js']) {
     assert.ok(html.includes(scriptName), `index.html missing ${scriptName}`);
     assert.ok(fs.existsSync(path.join(wwwDir, scriptName)), `Missing file www/${scriptName}`);
@@ -217,8 +226,37 @@ function testV2Physics() {
   console.log('v2 physics unit tests: OK');
 }
 
+function testRenderResilience() {
+  const wwwDir = path.join(__dirname, '..', 'www');
+  const gameJs = fs.readFileSync(path.join(wwwDir, 'js', 'game.js'), 'utf8');
+  const soundJs = fs.readFileSync(path.join(wwwDir, 'js', 'sound.js'), 'utf8');
+
+  assert.ok(
+    gameJs.includes('var elapsed = Math.max(0, ts - activeAnim.startTime);'),
+    'game.js must clamp animation elapsed time to >= 0'
+  );
+  assert.ok(
+    gameJs.includes('var seg = Math.max(0, Math.min(activeAnim.segCount - 1, Math.floor(progress)));'),
+    'game.js must clamp animation segment index to >= 0'
+  );
+  assert.ok(
+    /finally\s*\{\s*requestAnimationFrame\(renderFrame\);\s*\}/.test(gameJs),
+    'game.js must schedule requestAnimationFrame(renderFrame) inside finally'
+  );
+  assert.ok(
+    gameJs.includes('scaleX') && gameJs.includes('scaleY'),
+    'game.js pxToTile must scale pointer coordinates'
+  );
+  assert.ok(
+    /function tone\([^)]*\)\s*\{[\s\S]*?try\s*\{/.test(soundJs),
+    'sound.js must wrap Web Audio tone playback in try/catch'
+  );
+  console.log('Render & sound resilience checks: OK');
+}
+
 testWebAssets();
 testI18nIntegrity();
 testAll24Levels();
 testV2Physics();
+testRenderResilience();
 console.log('ALL 24 LEVELS AND V2 PHYSICS TESTS PASSED');
