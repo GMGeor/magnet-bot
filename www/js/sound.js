@@ -125,6 +125,22 @@
     tone(587.33, 880, 0.14, 'sine', 0.12, 0);
   }
 
+  function playPortal() {
+    tone(330, 880, 0.14, 'sine', 0.14, 0);
+    tone(660, 1320, 0.16, 'triangle', 0.10, 0.04);
+  }
+
+  function playPortalBlocked() {
+    tone(190, 95, 0.12, 'triangle', 0.15, 0);
+  }
+
+  function playBossWin() {
+    var notes = [392.0, 523.25, 659.25, 783.99, 1046.5];
+    for (var i = 0; i < notes.length; i++) {
+      tone(notes[i], notes[i] * 1.015, 0.22, 'triangle', 0.16, i * 0.085);
+    }
+  }
+
   root.MagnetSound = {
     isMuted: isMuted,
     setMuted: setMuted,
@@ -140,6 +156,9 @@
     playSkinSelect: playSkinSelect,
     playZap: playZap,
     playWin: playWin,
+    playBossWin: playBossWin,
+    playPortal: playPortal,
+    playPortalBlocked: playPortalBlocked,
     playHint: playHint
   };
 })(typeof window !== 'undefined' ? window : globalThis);

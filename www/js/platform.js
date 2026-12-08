@@ -56,6 +56,7 @@
     flip: function () { impact('MEDIUM', [12, 30, 18]); },
     copper: function () { impact('MEDIUM', [18, 25, 10]); },
     compass: function () { impact('LIGHT', 14); },
+    portal: function () { impact('MEDIUM', [14, 24, 20]); },
     zap: function () { impact('HEAVY', [35, 30, 45]); },
     win: function () { impact('MEDIUM', [20, 40, 20, 40, 45]); }
   };

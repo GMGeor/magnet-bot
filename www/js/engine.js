@@ -122,6 +122,23 @@
     return true;
   }
 
+  function isPortalChar(ch) {
+    return ch === '1' || ch === '2';
+  }
+
+  function findLinkedPortal(grid, px, py) {
+    var ch = grid[py] && grid[py][px];
+    if (!isPortalChar(ch)) return null;
+    for (var y = 0; y < grid.length; y++) {
+      for (var x = 0; x < grid[y].length; x++) {
+        if ((x !== px || y !== py) && grid[y][x] === ch) {
+          return { x: x, y: y };
+        }
+      }
+    }
+    return null;
+  }
+
   function isStaticBlocked(grid, x, y, doorOpen) {
     var H = grid.length;
     var W = grid[0].length;
@@ -152,6 +169,8 @@
         compassRotated: false,
         compassAligned: false,
         copperBraked: false,
+        portalUsed: false,
+        portalBlocked: false,
         steps: []
       };
     }
@@ -170,13 +189,40 @@
     var compassRotated = false;
     var compassAligned = false;
     var copperBraked = false;
+    var portalUsed = false;
+    var portalBlocked = false;
 
-    // Collect objects along each cardinal ray (rays pass through '=' and 'K')
-    var rayGroups = [];
+    var entities = [{
+      kind: 'bot',
+      idx: -1,
+      mat: MATERIALS[bot.pol === 'N' ? 'bot_N' : 'bot_S'],
+      active: false,
+      vx: 0,
+      vy: 0,
+      rayDist: 0,
+      usedPortals: {}
+    }];
+    for (var bi0 = 0; bi0 < blocks.length; bi0++) {
+      entities.push({
+        kind: 'block',
+        idx: bi0,
+        mat: MATERIALS[blocks[bi0].kind],
+        active: false,
+        vx: 0,
+        vy: 0,
+        rayDist: 0,
+        usedPortals: {}
+      });
+    }
+
+    function getPos(o) {
+      return o.kind === 'bot' ? bot : blocks[o.idx];
+    }
+
+    // Collect objects along each cardinal ray (rays pass through '=', 'K', '1', '2')
     for (var dirIdx = 0; dirIdx < CARDINAL_DIRS.length; dirIdx++) {
       var dx = CARDINAL_DIRS[dirIdx][0];
       var dy = CARDINAL_DIRS[dirIdx][1];
-      var rayObjs = [];
 
       for (var d = 1; ; d++) {
         var x = mx + dx * d;
@@ -203,150 +249,124 @@
           }
         }
 
-        if (bot.x === x && bot.y === y) {
-          var botMat = MATERIALS[bot.pol === 'N' ? 'bot_N' : 'bot_S'];
-          rayObjs.push({
-            kind: 'bot',
-            idx: -1,
-            mat: botMat,
-            dx: dx,
-            dy: dy,
-            dist: d,
-            moveDir: botMat.reactionTo[mType],
-            active: true
-          });
-        }
-
-        for (var bi = 0; bi < blocks.length; bi++) {
-          if (blocks[bi].x === x && blocks[bi].y === y) {
-            var bMat = MATERIALS[blocks[bi].kind];
-            rayObjs.push({
-              kind: 'block',
-              idx: bi,
-              mat: bMat,
-              dx: dx,
-              dy: dy,
-              dist: d,
-              moveDir: bMat.reactionTo[mType],
-              active: true
-            });
+        for (var ei0 = 0; ei0 < entities.length; ei0++) {
+          var ent = entities[ei0];
+          var ep0 = getPos(ent);
+          if (ep0.x === x && ep0.y === y) {
+            var mDir = ent.mat.reactionTo[mType];
+            ent.active = true;
+            ent.vx = dx * mDir;
+            ent.vy = dy * mDir;
+            ent.rayDist = d;
           }
         }
       }
-
-      if (rayObjs.length > 0) {
-        rayGroups.push({ dx: dx, dy: dy, objs: rayObjs });
-      }
     }
 
-    function getPos(o) {
-      return o.kind === 'bot' ? bot : blocks[o.idx];
-    }
-
-    var maxSteps = Math.max(W, H);
+    var maxSteps = Math.max(W, H) * 3;
     for (var step = 0; step < maxSteps; step++) {
       var doorOpen = isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses });
+      var activeObjs = entities.filter(function (e) { return e.active; });
+      if (activeObjs.length === 0) break;
+
+      activeObjs.sort(function (a, b) { return a.rayDist - b.rayDist; });
+
+      var want = new Map();
+      var canMove = new Map();
+      var targetClaim = new Map();
+
+      for (var i = 0; i < activeObjs.length; i++) {
+        var o = activeObjs[i];
+        var p = getPos(o);
+        want.set(o, {
+          nx: p.x + o.vx,
+          ny: p.y + o.vy
+        });
+      }
+
+      for (var i = 0; i < activeObjs.length; i++) {
+        var o = activeObjs[i];
+        var w = want.get(o);
+        if (isStaticBlocked(grid, w.nx, w.ny, doorOpen)) {
+          canMove.set(o, false);
+          o.active = false;
+        }
+      }
+
+      for (var i = 0; i < activeObjs.length; i++) {
+        var o = activeObjs[i];
+        if (canMove.get(o) === false) continue;
+        var w = want.get(o);
+        var key = w.nx + ',' + w.ny;
+        if (!targetClaim.has(key)) {
+          targetClaim.set(key, o);
+        } else {
+          canMove.set(o, false);
+          o.active = false;
+        }
+      }
+
+      var changed = true;
+      while (changed) {
+        changed = false;
+        for (var i = 0; i < activeObjs.length; i++) {
+          var o = activeObjs[i];
+          if (canMove.get(o) === false) continue;
+          var w = want.get(o);
+
+          var blocker = null;
+          for (var j = 0; j < entities.length; j++) {
+            var other = entities[j];
+            if (other === o) continue;
+            var op = getPos(other);
+            if (op.x === w.nx && op.y === w.ny) {
+              blocker = other;
+              break;
+            }
+          }
+
+          if (blocker) {
+            if (
+              canMove.get(blocker) === false ||
+              !blocker.active ||
+              blocker.vx !== o.vx ||
+              blocker.vy !== o.vy
+            ) {
+              canMove.set(o, false);
+              o.active = false;
+              changed = true;
+            }
+          }
+        }
+      }
+
       var steppedThisTick = false;
+      var arrivedPortal = [];
 
-      for (var gi = 0; gi < rayGroups.length; gi++) {
-        var group = rayGroups[gi];
-        var rdx = group.dx;
-        var rdy = group.dy;
-        var objs = group.objs;
+      for (var i = 0; i < activeObjs.length; i++) {
+        var o = activeObjs[i];
+        if (canMove.get(o) === false) continue;
+        var w = want.get(o);
+        var pos = getPos(o);
+        pos.x = w.nx;
+        pos.y = w.ny;
+        steppedThisTick = true;
+        movedAny = true;
 
-        objs.sort(function (a, b) { return a.dist - b.dist; });
-        var activeObjs = objs.filter(function (o) { return o.active; });
-        if (activeObjs.length === 0) continue;
-
-        var want = new Map();
-        for (var i = 0; i < activeObjs.length; i++) {
-          var o = activeObjs[i];
-          var p = getPos(o);
-          want.set(o, {
-            nx: p.x + rdx * o.moveDir,
-            ny: p.y + rdy * o.moveDir
-          });
+        if (o.kind === 'bot') {
+          botMoved = true;
         }
-
-        var canMove = new Map();
-        var targetClaim = new Map();
-
-        for (var i = 0; i < activeObjs.length; i++) {
-          var o = activeObjs[i];
-          var w = want.get(o);
-          if (isStaticBlocked(grid, w.nx, w.ny, doorOpen)) {
-            canMove.set(o, false);
-            o.active = false;
-          }
+        if (o.mat.sensitiveToZap && grid[w.ny][w.nx] === 'X') {
+          zapped = true;
+          o.active = false;
         }
-
-        for (var i = 0; i < activeObjs.length; i++) {
-          var o = activeObjs[i];
-          if (canMove.get(o) === false) continue;
-          var w = want.get(o);
-          var key = w.nx + ',' + w.ny;
-          if (!targetClaim.has(key)) {
-            targetClaim.set(key, o);
-          } else {
-            canMove.set(o, false);
-            o.active = false;
-          }
+        if (o.mat.brakesOnCopper && grid[w.ny][w.nx] === 'U') {
+          o.active = false;
+          copperBraked = true;
         }
-
-        var changed = true;
-        while (changed) {
-          changed = false;
-          for (var i = 0; i < activeObjs.length; i++) {
-            var o = activeObjs[i];
-            if (canMove.get(o) === false) continue;
-            var w = want.get(o);
-
-            var blocker = null;
-            for (var j = 0; j < objs.length; j++) {
-              var other = objs[j];
-              var op = getPos(other);
-              if (op.x === w.nx && op.y === w.ny) {
-                blocker = other;
-                break;
-              }
-            }
-
-            if (blocker) {
-              if (
-                canMove.get(blocker) === false ||
-                !blocker.active ||
-                blocker.moveDir !== o.moveDir
-              ) {
-                canMove.set(o, false);
-                o.active = false;
-                changed = true;
-              }
-            }
-          }
-        }
-
-        for (var i = 0; i < activeObjs.length; i++) {
-          var o = activeObjs[i];
-          if (canMove.get(o) === false) continue;
-          var w = want.get(o);
-          var pos = getPos(o);
-          pos.x = w.nx;
-          pos.y = w.ny;
-          o.dist += o.moveDir;
-          steppedThisTick = true;
-          movedAny = true;
-
-          if (o.kind === 'bot') {
-            botMoved = true;
-          }
-          if (o.mat.sensitiveToZap && grid[w.ny][w.nx] === 'X') {
-            zapped = true;
-            o.active = false;
-          }
-          if (o.mat.brakesOnCopper && grid[w.ny][w.nx] === 'U') {
-            o.active = false;
-            copperBraked = true;
-          }
+        var landedCh = grid[w.ny][w.nx];
+        if (isPortalChar(landedCh) && !o.usedPortals[landedCh]) {
+          arrivedPortal.push(o);
         }
       }
 
@@ -357,7 +377,60 @@
           bot: { x: bot.x, y: bot.y, pol: bot.pol },
           blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
           compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
-          doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses })
+          doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
+          isWarp: false,
+          warpEvents: []
+        });
+      }
+
+      var warpEvents = [];
+      for (var api = 0; api < arrivedPortal.length; api++) {
+        var po = arrivedPortal[api];
+        var pp = getPos(po);
+        var pch = grid[pp.y][pp.x];
+        var dest = findLinkedPortal(grid, pp.x, pp.y);
+        if (!dest) continue;
+
+        var occupied = false;
+        for (var ei = 0; ei < entities.length; ei++) {
+          if (entities[ei] === po) continue;
+          var ep = getPos(entities[ei]);
+          if (ep.x === dest.x && ep.y === dest.y) {
+            occupied = true;
+            break;
+          }
+        }
+
+        if (occupied) {
+          po.active = false;
+          portalBlocked = true;
+        } else {
+          var fromX = pp.x;
+          var fromY = pp.y;
+          pp.x = dest.x;
+          pp.y = dest.y;
+          po.usedPortals[pch] = true;
+          portalUsed = true;
+          warpEvents.push({
+            kind: po.kind,
+            idx: po.idx,
+            fromX: fromX,
+            fromY: fromY,
+            toX: dest.x,
+            toY: dest.y,
+            portalId: pch
+          });
+        }
+      }
+
+      if (recordSteps && warpEvents.length > 0) {
+        steps.push({
+          bot: { x: bot.x, y: bot.y, pol: bot.pol },
+          blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
+          compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+          doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
+          isWarp: true,
+          warpEvents: warpEvents
         });
       }
 
@@ -369,7 +442,9 @@
         bot: { x: bot.x, y: bot.y, pol: bot.pol },
         blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
         compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
-        doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses })
+        doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
+        isWarp: false,
+        warpEvents: []
       });
     }
 
@@ -399,6 +474,8 @@
       compassRotated: compassRotated,
       compassAligned: compassAligned,
       copperBraked: copperBraked,
+      portalUsed: portalUsed,
+      portalBlocked: portalBlocked,
       steps: steps
     };
   }
@@ -546,6 +623,8 @@
     SKINS: SKINS,
     LEVELS: LEVELS,
     parseLevel: parseLevel,
+    isPortalChar: isPortalChar,
+    findLinkedPortal: findLinkedPortal,
     isDoorOpen: isDoorOpen,
     simulatePulse: simulatePulse,
     getPreviewEffects: getPreviewEffects,

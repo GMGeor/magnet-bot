@@ -33,6 +33,8 @@
       flippedToN: '⇄ Полюсът на Маг-Бот стана Червен (N)!',
       copperBrakedTip: '🧲 Вихрови токове! Медната плочка (Cu) спря магнита точно на място.',
       compassAlignedTip: '🧭 Компасът щракна в зелената зона!',
+      portalTip: '🌀 Телепорт! Премина през магнитния портал със същата инерция.',
+      portalBlockedTip: '🛑 Порталът е запушен от друг обект — спря точно навреме!',
       touchHint: '👆 Докосни магнит за импулс · Задръж пръст за преглед на полето',
       desktopHint: '🖱️ Посочи магнит за преглед · Кликни за импулс',
       legendS: 'Син (привлича N / отблъсква S)',
@@ -44,6 +46,10 @@
       legendCompass: 'Компас (следва S / бяга от N)',
       legendGraphite: 'Графит (винаги се отблъсква)',
       legendMagS: 'Постоянен S-куб',
+      legendPortal: 'Портал (телепорт с инерция)',
+      bossBadge: '🏆 БОС-НИВО',
+      bossCounterTitle: 'Победени Бос-нива',
+      bossWinTitle: '🏆 Бос-нивото е победено!',
       winPerfectTitle: 'Браво! Супер мислене!',
       winPerfectSub: 'Премина „{name}“ точно за {moves} хода (най-добър резултат)!',
       winGreatTitle: 'Страхотно!',
@@ -51,7 +57,7 @@
       winOkTitle: 'Успя!',
       winOkSub: 'Използва {moves} хода. Можеш ли да измислиш по-кратък път ({par} хода)?',
       winGameCompleteTitle: '🏆 Шампион на всички лаборатории!',
-      winGameCompleteSub: 'Премина и финалното ниво за {moves} хода! Общо звезди: {stars} / {maxStars} ⭐',
+      winGameCompleteSub: 'Премина и Мега-Боса за {moves} хода! Общо звезди: {stars} / {maxStars} ⭐',
       skinUnlockedToast: '🎉 Отключен нов скин: {skin}!',
       replay: '↻ Повтори',
       nextLevel: 'Следващо ниво →',
@@ -60,10 +66,11 @@
       notebookTitle: '📖 Бележникът на Професора',
       notebookIntro: 'Истинската наука зад всяка джаджа в лабораторията:',
       skinsTitle: '🤖 Скинове на Маг-Бот',
-      skinsIntro: 'Събирай звезди от нивата, за да отключиш нови костюми:',
+      skinsIntro: 'Събирай звезди и побеждавай Бос-нива, за да отключиш нови костюми:',
       skinSelected: '✓ Избран',
       skinSelect: 'Избери',
       skinLocked: '🔒 Нужни {req} ⭐ (имаш {cur})',
+      skinLockedBoss: '🏆 Победи {req} Бос-нива (имаш {cur})',
       close: 'Затвори',
       ruleLabel: 'В играта:'
     },
@@ -98,6 +105,8 @@
       flippedToN: '⇄ Magnet-Bot polarity flipped to Red (N)!',
       copperBrakedTip: '🧲 Eddy currents! The Copper pad (Cu) braked the magnet mid-air.',
       compassAlignedTip: '🧭 Compass snapped into the green target!',
+      portalTip: '🌀 Warped! Slid through the magnetic portal keeping momentum.',
+      portalBlockedTip: '🛑 Exit portal is occupied — stopped safely on top!',
       touchHint: '👆 Tap magnet to pulse · Hold finger to preview field',
       desktopHint: '🖱️ Hover magnet to preview · Click to pulse',
       legendS: 'Blue (pulls N / pushes S)',
@@ -109,6 +118,10 @@
       legendCompass: 'Compass (faces S / flees N)',
       legendGraphite: 'Graphite (always pushed)',
       legendMagS: 'Permanent S-Block',
+      legendPortal: 'Portal (warp with momentum)',
+      bossBadge: '🏆 BOSS LEVEL',
+      bossCounterTitle: 'Boss Levels Cleared',
+      bossWinTitle: '🏆 Boss Defeated!',
       winPerfectTitle: 'Awesome! Brilliant thinking!',
       winPerfectSub: 'Cleared "{name}" in {moves} moves (optimal score)!',
       winGreatTitle: 'Great job!',
@@ -116,7 +129,7 @@
       winOkTitle: 'Level Clear!',
       winOkSub: 'Took {moves} moves. Can you find a shorter path ({par} moves)?',
       winGameCompleteTitle: '🏆 Master of All Labs!',
-      winGameCompleteSub: 'You beat the final test in {moves} moves! Total stars: {stars} / {maxStars} ⭐',
+      winGameCompleteSub: 'You defeated the Mega-Boss in {moves} moves! Total stars: {stars} / {maxStars} ⭐',
       skinUnlockedToast: '🎉 New skin unlocked: {skin}!',
       replay: '↻ Replay',
       nextLevel: 'Next Level →',
@@ -125,10 +138,11 @@
       notebookTitle: '📖 Professor\'s Lab Notes',
       notebookIntro: 'The real science behind every magnetic gadget in the lab:',
       skinsTitle: '🤖 Magnet-Bot Skins',
-      skinsIntro: 'Collect stars across levels to unlock new outfits:',
+      skinsIntro: 'Collect stars and beat Boss levels to unlock new outfits:',
       skinSelected: '✓ Equipped',
       skinSelect: 'Equip',
       skinLocked: '🔒 Need {req} ⭐ (have {cur})',
+      skinLockedBoss: '🏆 Beat {req} Boss level(s) (have {cur})',
       close: 'Close',
       ruleLabel: 'In game:'
     }
@@ -245,6 +259,20 @@
       rule: {
         bg: 'Има фиксиран син S полюс: отблъсква се от S, привлича се от N и спира върху мед (Cu)!',
         en: 'Fixed Blue S pole: pushed by S, pulled by N, and brakes on Copper (Cu)!'
+      }
+    },
+    {
+      id: 'portal',
+      badge: '🌀',
+      color: '#06b6d4',
+      title: { bg: 'Магнитни портали (🌀)', en: 'Magnetic Portals (🌀)' },
+      fact: {
+        bg: 'Порталите в лабораторията са свързани по двойки (сини и лилави) и пренасят мигновено и робота, и кубовете!',
+        en: 'Linked portal pairs (Cyan & Magenta) warp both Magnet-Bot and crates while keeping their direction!'
+      },
+      rule: {
+        bg: 'Запазваш скоростта и посоката след излизане. Ако изходният портал е зает от куб, входът се запушва!',
+        en: 'Momentum continues after exiting. If a crate sits on the exit portal, the portal gets plugged!'
       }
     }
   ];

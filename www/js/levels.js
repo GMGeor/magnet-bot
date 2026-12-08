@@ -16,6 +16,11 @@
       id: 3,
       name: { bg: 'Лаб 3: Компас и Графит', en: 'Lab 3: Compass & Graphite' },
       subtitle: { bg: 'Стрелки, диамагнетизъм и S-кубове', en: 'Needles, diamagnets & S-blocks' }
+    },
+    {
+      id: 4,
+      name: { bg: 'Лаб 4: Портали', en: 'Lab 4: Portals' },
+      subtitle: { bg: 'Магнитни портали и Мега-Бос', en: 'Magnetic portals & Mega-Boss' }
     }
   ];
 
@@ -33,6 +38,13 @@
       desc: { bg: 'Космически шлем и звезден визьор', en: 'Space helmet & star visor' }
     },
     {
+      id: 'knight',
+      reqStars: 0,
+      reqBosses: 1,
+      name: { bg: 'Рицар на Лабораторията', en: 'Lab Knight' },
+      desc: { bg: 'Метален шлем и бойна искряща следа (победи 1 Бос)', en: 'Steel visor helmet & heroic sparks (beat 1 Boss)' }
+    },
+    {
       id: 'ninja',
       reqStars: 36,
       name: { bg: 'Магнит-Нинджа', en: 'Magnet-Ninja' },
@@ -43,6 +55,13 @@
       reqStars: 54,
       name: { bg: 'Златен Професор', en: 'Golden Professor' },
       desc: { bg: 'Кралска корона на майсторите', en: 'Golden crown of lab masters' }
+    },
+    {
+      id: 'dragon',
+      reqStars: 0,
+      reqBosses: 4,
+      name: { bg: 'Магнит-Дракон', en: 'Magnet-Dragon' },
+      desc: { bg: 'Рога, крилца и огнена следа (победи всички 4 Боса!)', en: 'Horns, wings & flame trail (beat all 4 Bosses!)' }
     }
   ];
 
@@ -218,6 +237,7 @@
       id: 10,
       labId: 1,
       par: 7,
+      isBoss: true,
       name: { bg: 'Финалът на Професора!', en: 'Professor\'s Test!' },
       tip: {
         bg: 'Големият тест на Лаб 1! Комбинирай всички магнитни сили — мисли няколко хода напред!',
@@ -349,6 +369,7 @@
       id: 17,
       labId: 2,
       par: 6,
+      isBoss: true,
       name: { bg: 'Изпитът на Медта', en: 'Copper Finale' },
       tip: {
         bg: 'Използвай заедно желязото, медта, стъклото и смяната на полюса!',
@@ -486,10 +507,11 @@
       id: 24,
       labId: 3,
       par: 6,
+      isBoss: true,
       name: { bg: 'Големият Мастер-Тест!', en: 'Grand Master Test!' },
       tip: {
-        bg: 'Последното изпитание! Комбинирай графит, компас, мед, стъкло и смяна на полюса!',
-        en: 'The final challenge! Combine Graphite, Compass, Copper, Glass, and Polarity Flip!'
+        bg: 'Последното изпитание на Лаб 3! Комбинирай графит, компас, мед, стъкло и смяна на полюса!',
+        en: 'Lab 3 Boss Test! Combine Graphite, Compass, Copper, Glass, and Polarity Flip!'
       },
       compasses: [{ x: 3, y: 2, dir: 'W', target: 'N' }],
       rows: [
@@ -499,6 +521,156 @@
         '#R..S#X.#',
         'S..P.D.UX',
         '###S#####'
+      ]
+    },
+
+    // LAB 4: MAGNETIC PORTALS & MEGA-BOSS (25-32)
+    {
+      id: 25,
+      labId: 4,
+      par: 3,
+      newFeature: 'portal',
+      name: { bg: 'Магнитен портал!', en: 'Magnetic Portal!' },
+      tip: {
+        bg: 'Сините магнитни портали (🌀) са свързани! Влез в единия и ще излезеш от другия със същата инерция!',
+        en: 'Blue Magnetic Portals (🌀) are linked! Slide into one and zip right out of its twin with the same momentum!'
+      },
+      rows: [
+        '########',
+        '#R1S#1.#',
+        '#...#..#',
+        '#...#..#',
+        '#...#G.N',
+        '######S#'
+      ]
+    },
+    {
+      id: 26,
+      labId: 4,
+      par: 4,
+      name: { bg: 'Инерция през портала!', en: 'Portal Momentum!' },
+      tip: {
+        bg: 'Посоката на движение се запазва след портала! Използвай медната спирачка (Cu), за да не паднеш в искрите.',
+        en: 'Your travel direction carries right through the portal! Use Copper (Cu) to brake before the sparks.'
+      },
+      rows: [
+        '######S#',
+        '#R.1S#G#',
+        '##.#.#.#',
+        '#......S',
+        '#1.UX#.#',
+        '###N####'
+      ]
+    },
+    {
+      id: 27,
+      labId: 4,
+      par: 4,
+      name: { bg: 'Телепорт на желязо', en: 'Iron Teleport' },
+      tip: {
+        bg: 'Не само Маг-Бот минава през портал! Изпрати железния куб (Fe) в затворената стая до бутона!',
+        en: 'Not just Magnet-Bot warps! Send the Iron crate (Fe) through the portal into the sealed button room!'
+      },
+      rows: [
+        '########',
+        '#F.1S#1#',
+        '######B#',
+        '#R....=#',
+        'N....DG#',
+        '#S####S#'
+      ]
+    },
+    {
+      id: 28,
+      labId: 4,
+      par: 5,
+      name: { bg: 'Двойни портали', en: 'Double Portals' },
+      tip: {
+        bg: 'Сините и лилавите портали работят отделно — можеш дори да прескочиш от синия право в лилавия!',
+        en: 'Cyan and Magenta portals are separate pairs — you can chain straight from Cyan into Magenta!'
+      },
+      rows: [
+        '#########',
+        '#R.1S#12#',
+        '#######.#',
+        'S....#..#',
+        '#2...#G.N',
+        '#S##N####'
+      ]
+    },
+    {
+      id: 29,
+      labId: 4,
+      par: 5,
+      name: { bg: 'Портал и Медна спирачка', en: 'Portal & Copper Brake' },
+      tip: {
+        bg: 'Магнитите действат и през стъклото (=). Комбинирай портала, медната спирачка и плочката ⇄!',
+        en: 'Magnetic beams shine through glass (=). Combine the portal, Copper brake, and Polarity Flip!'
+      },
+      rows: [
+        '#S######',
+        '#R.1=S##',
+        '#G######',
+        'N=1U.X##',
+        '###P####',
+        '###S####'
+      ]
+    },
+    {
+      id: 30,
+      labId: 4,
+      par: 5,
+      name: { bg: 'Графит през дупката', en: 'Graphite Wormhole' },
+      tip: {
+        bg: 'Изстреляй графитния куб (C) през портала към бутона, а после обърни полюса на Маг-Бот!',
+        en: 'Blast the Graphite crate (C) through the portal onto the button, then flip Magnet-Bot\'s pole!'
+      },
+      rows: [
+        '#######S#',
+        'SC.1#1..#',
+        '#####.#B#',
+        '#R..P=S=#',
+        'S....D.G#',
+        '####N####'
+      ]
+    },
+    {
+      id: 31,
+      labId: 4,
+      par: 6,
+      name: { bg: 'Запуши портала!', en: 'Plug the Portal!' },
+      tip: {
+        bg: 'Тайна хитрост: ако на изхода на портала стои куб, порталът се запушва и Маг-Бот спира безопасно отгоре!',
+        en: 'Pro trick: park a crate on the exit portal to plug it, so Magnet-Bot stops safely on the entry portal!'
+      },
+      rows: [
+        '#S#####S#',
+        '#=F..S#G#',
+        '#=##.##.#',
+        '#...1...S',
+        '#RX#.#1X#',
+        '####S####'
+      ]
+    },
+    {
+      id: 32,
+      labId: 4,
+      par: 8,
+      isBoss: true,
+      name: { bg: 'МЕГА-БОС: Властелинът на Порталите!', en: 'MEGA-BOSS: Portal Master!' },
+      tip: {
+        bg: 'Големият Мега-Бос! Комбинирай два портала, компас, желязо, мед, стъкло и смяна на полюса за 8 хода!',
+        en: 'The Grand Mega-Boss! Combine dual portals, compass, iron, copper, glass & polarity flip in 8 moves!'
+      },
+      compasses: [{ x: 4, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '####S#####',
+        '#F.1.N1DG#',
+        '#R..K#B###',
+        '#...##=###',
+        '#U.2=S=###',
+        'NX2.P#=###',
+        '#S####S###'
       ]
     }
   ];

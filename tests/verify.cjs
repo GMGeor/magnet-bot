@@ -11,7 +11,8 @@ const engine = require('../www/js/engine.js');
 const EXPECTED_PARS = [
   2, 3, 4, 3, 4, 4, 4, 4, 5, 7,
   3, 4, 3, 4, 3, 4, 6,
-  3, 4, 3, 4, 4, 4, 6
+  3, 4, 3, 4, 4, 4, 6,
+  3, 4, 4, 5, 5, 5, 6, 8
 ];
 
 function testWebAssets() {
@@ -46,7 +47,7 @@ function testI18nIntegrity() {
   for (const k of enKeys) {
     assert.ok(i18n.STRINGS.bg[k] !== undefined, `Missing BG key: ${k}`);
   }
-  assert.strictEqual(i18n.NOTEBOOK_ENTRIES.length, 8, 'Expected 8 notebook entries');
+  assert.strictEqual(i18n.NOTEBOOK_ENTRIES.length, 9, 'Expected 9 notebook entries');
   for (const entry of i18n.NOTEBOOK_ENTRIES) {
     assert.ok(entry.title.bg && entry.title.en);
     assert.ok(entry.fact.bg && entry.fact.en);
@@ -55,10 +56,13 @@ function testI18nIntegrity() {
   console.log('i18n & notebook key integrity: OK');
 }
 
-function testAll24Levels() {
-  assert.strictEqual(levelsMod.LABS.length, 3, 'Expected 3 labs');
-  assert.strictEqual(levelsMod.SKINS.length, 4, 'Expected 4 skins');
-  assert.strictEqual(engine.LEVELS.length, 24, 'Expected exactly 24 levels');
+function testAllLevels() {
+  assert.strictEqual(levelsMod.LABS.length, 4, 'Expected 4 labs');
+  assert.strictEqual(levelsMod.SKINS.length, 6, 'Expected 6 skins');
+  assert.strictEqual(engine.LEVELS.length, 32, 'Expected exactly 32 levels');
+
+  const bossIds = engine.LEVELS.filter(l => l.isBoss).map(l => l.id);
+  assert.deepStrictEqual(bossIds, [10, 17, 24, 32], 'Expected 4 Boss levels at lab finales');
 
   for (let i = 0; i < engine.LEVELS.length; i++) {
     const level = engine.LEVELS[i];
@@ -69,6 +73,8 @@ function testAll24Levels() {
     let rCount = 0;
     let gCount = 0;
     let kCount = 0;
+    let p1Count = 0;
+    let p2Count = 0;
 
     for (let y = 0; y < level.rows.length; y++) {
       assert.strictEqual(level.rows[y].length, width, `Level ${level.id} row ${y} width mismatch`);
@@ -76,12 +82,16 @@ function testAll24Levels() {
         if (ch === 'R') rCount++;
         if (ch === 'G') gCount++;
         if (ch === 'K') kCount++;
+        if (ch === '1') p1Count++;
+        if (ch === '2') p2Count++;
       }
     }
 
     assert.strictEqual(rCount, 1, `Level ${level.id} must have 1 R`);
     assert.strictEqual(gCount, 1, `Level ${level.id} must have 1 G`);
     assert.strictEqual(kCount, (level.compasses || []).length, `Level ${level.id} compass count mismatch`);
+    assert.ok(p1Count === 0 || p1Count === 2, `Level ${level.id} portal 1 count must be 0 or 2`);
+    assert.ok(p2Count === 0 || p2Count === 2, `Level ${level.id} portal 2 count must be 0 or 2`);
     assert.strictEqual(level.par, EXPECTED_PARS[i], `Level ${level.id} par mismatch`);
 
     const parsed = engine.parseLevel(level);
@@ -254,9 +264,55 @@ function testRenderResilience() {
   console.log('Render & sound resilience checks: OK');
 }
 
+function testPortalPhysics() {
+  // 1. Portal momentum preservation + arrival and warp animation steps (Level 25)
+  const l25 = engine.parseLevel(engine.LEVELS[24]);
+  const r25 = engine.simulatePulse(l25.grid, l25.startState, 3, 1, { recordSteps: true });
+  assert.strictEqual(r25.portalUsed, true, 'Level 25 move 1 must trigger portalUsed');
+  assert.strictEqual(r25.portalBlocked, false);
+  assert.deepStrictEqual(r25.bot, { x: 6, y: 1, pol: 'N' }, 'Bot warps across wall and keeps momentum right to (6,1)');
+  assert.ok(r25.steps.some(s => s.isWarp && s.warpEvents.length === 1 && s.warpEvents[0].portalId === '1'), 'Warp step must record warpEvents');
+
+  // 2. Dual-portal chaining (1 -> 2) and single-use-per-pulse anti-loop guard (Level 28)
+  const l28 = engine.parseLevel(engine.LEVELS[27]);
+  const r28 = engine.simulatePulse(l28.grid, l28.startState, 4, 1, { recordSteps: true });
+  assert.strictEqual(r28.portalUsed, true);
+  assert.deepStrictEqual(r28.bot, { x: 4, y: 4, pol: 'N' }, 'Bot chains 1 -> 2 and continues right to (4,4) without looping back');
+  const warpSteps28 = r28.steps.filter(s => s.isWarp);
+  assert.strictEqual(warpSteps28.length, 2, 'Chained portal move must emit 2 warp steps (portal 1 then portal 2)');
+
+  // 3. Portal blocking when exit portal is occupied
+  const blockGrid = [
+    '#######',
+    '#R.1.S#',
+    '###.###',
+    '#..1..#',
+    '#######'
+  ].map(r => r.split(''));
+  const blockRes = engine.simulatePulse(
+    blockGrid,
+    { bot: { x: 1, y: 1, pol: 'N' }, blocks: [{ kind: 'iron', x: 3, y: 3 }], compasses: [] },
+    5,
+    1
+  );
+  assert.strictEqual(blockRes.portalBlocked, true, 'Occupied exit portal must trigger portalBlocked');
+  assert.strictEqual(blockRes.portalUsed, false);
+  assert.deepStrictEqual(blockRes.bot, { x: 3, y: 1, pol: 'N' }, 'Bot must stop safely on entry portal when exit is plugged');
+
+  // 4. Level 32 Mega-Boss requires portals (unsolvable when portals removed)
+  const l32NoPortal = JSON.parse(JSON.stringify(engine.LEVELS[31]));
+  l32NoPortal.rows = l32NoPortal.rows.map(r => r.replace(/[12]/g, '.'));
+  const parsedNoP = engine.parseLevel(l32NoPortal);
+  const stuckRes = engine.findBestNextMove(parsedNoP.grid, parsedNoP.startState, parsedNoP.magnets, 10000);
+  assert.strictEqual(stuckRes.status, 'stuck', 'Mega-Boss must be unsolvable without portals');
+
+  console.log('Portal physics & Boss unit tests: OK');
+}
+
 testWebAssets();
 testI18nIntegrity();
-testAll24Levels();
+testAllLevels();
 testV2Physics();
+testPortalPhysics();
 testRenderResilience();
-console.log('ALL 24 LEVELS AND V2 PHYSICS TESTS PASSED');
+console.log('ALL 32 LEVELS, PORTAL PHYSICS AND RESILIENCE TESTS PASSED');
