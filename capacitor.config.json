@@ -1,0 +1,8 @@
+{
+  "appId": "com.magnetbot.game",
+  "appName": "Магнит-Бот",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b1220"
+  }
+}

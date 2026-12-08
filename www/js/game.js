@@ -1,0 +1,1880 @@
+(function () {
+  'use strict';
+
+  var I18n = window.MagnetI18n;
+  var Platform = window.MagnetPlatform;
+  var Engine = window.MagnetEngine;
+  var Sound = window.MagnetSound;
+
+  var STORAGE_STARS = 'magnetbot_stars_v2';
+  var STORAGE_STARS_V1 = 'magnetbot_stars_v1';
+  var STORAGE_LANG = 'magnetbot_lang_v2';
+  var STORAGE_SKIN = 'magnetbot_skin_v2';
+  var STORAGE_SEEN_NOTES = 'magnetbot_notes_v2';
+  var STEP_MS = 85;
+  var COMPASS_MS = 170;
+
+  var DIR_ANGLES = {
+    E: 0,
+    S: Math.PI / 2,
+    W: Math.PI,
+    N: -Math.PI / 2
+  };
+
+  var canvas = document.getElementById('game-canvas');
+  var ctx = canvas.getContext('2d');
+  var boardWrap = canvas.parentElement;
+
+  var appTitleEl = document.getElementById('app-title');
+  var levelLabelEl = document.getElementById('level-label');
+  var polePrefixEl = document.getElementById('pole-prefix');
+  var botPolBadgeEl = document.getElementById('bot-pol-badge');
+  var botPolTextEl = document.getElementById('bot-pol-text');
+  var movesLabelEl = document.getElementById('moves-label');
+  var movesCountEl = document.getElementById('moves-count');
+  var parLabelEl = document.getElementById('par-label');
+  var totalStarsEl = document.getElementById('total-stars');
+  var maxStarsEl = document.getElementById('max-stars');
+  var notebookBtn = document.getElementById('notebook-btn');
+  var notebookBtnText = document.getElementById('notebook-btn-text');
+  var notebookDotEl = document.getElementById('notebook-dot');
+  var skinsBtn = document.getElementById('skins-btn');
+  var langBtn = document.getElementById('lang-btn');
+  var soundBtn = document.getElementById('sound-btn');
+
+  var labTabsEl = document.getElementById('lab-tabs');
+  var tipBannerEl = document.getElementById('tip-banner');
+  var tipTextEl = document.getElementById('tip-text');
+  var zapBannerEl = document.getElementById('zap-banner');
+  var zapTextEl = document.getElementById('zap-text');
+  var zapUndoBtn = document.getElementById('zap-undo-btn');
+  var zapRestartBtn = document.getElementById('zap-restart-btn');
+  var undoBtn = document.getElementById('undo-btn');
+  var restartBtn = document.getElementById('restart-btn');
+  var hintBtn = document.getElementById('hint-btn');
+  var levelPillsEl = document.getElementById('level-pills');
+  var legendBarEl = document.getElementById('legend-bar');
+  var touchGuideEl = document.getElementById('touch-guide');
+
+  var winModalEl = document.getElementById('win-modal');
+  var modalStarsEl = document.getElementById('modal-stars');
+  var modalTitleEl = document.getElementById('modal-title');
+  var modalSubtitleEl = document.getElementById('modal-subtitle');
+  var skinToastEl = document.getElementById('skin-toast');
+  var modalReplayBtn = document.getElementById('modal-replay-btn');
+  var modalNextBtn = document.getElementById('modal-next-btn');
+
+  var notebookModalEl = document.getElementById('notebook-modal');
+  var notebookTitleEl = document.getElementById('notebook-title');
+  var notebookIntroEl = document.getElementById('notebook-intro');
+  var notebookGridEl = document.getElementById('notebook-grid');
+  var notebookCloseBtn = document.getElementById('notebook-close-btn');
+
+  var skinsModalEl = document.getElementById('skins-modal');
+  var skinsTitleEl = document.getElementById('skins-title');
+  var skinsIntroEl = document.getElementById('skins-intro');
+  var skinsGridEl = document.getElementById('skins-grid');
+  var skinsCloseBtn = document.getElementById('skins-close-btn');
+
+  var lang = Platform.storage.get(STORAGE_LANG, 'bg');
+  if (lang !== 'bg' && lang !== 'en') lang = 'bg';
+
+  var bestStars = loadStars();
+  var activeSkin = Platform.storage.get(STORAGE_SKIN, 'classic');
+  var seenNotes = Platform.storage.get(STORAGE_SEEN_NOTES, {});
+
+  var levelIndex = 0;
+  var activeLabId = 1;
+  var levelData = null;
+  var currentState = null;
+  var history = [];
+  var moves = 0;
+  var isZapped = false;
+  var isWon = false;
+  var activeAnim = null;
+  var hoveredMagnet = null;
+  var hintMagnet = null;
+  var pulseRings = [];
+  var particles = [];
+  var noMoveFlash = null;
+  var shakeTime = 0;
+  var winModalTimer = null;
+  var tipOverride = null;
+  var activePointer = null;
+
+  var tileSize = 60;
+  var boardPad = 12;
+  var cssW = 480;
+  var cssH = 340;
+
+  function loadStars() {
+    var v2 = Platform.storage.get(STORAGE_STARS, null);
+    if (v2 && typeof v2 === 'object') return v2;
+    var v1 = Platform.storage.get(STORAGE_STARS_V1, null);
+    if (v1 && typeof v1 === 'object') {
+      Platform.storage.set(STORAGE_STARS, v1);
+      return v1;
+    }
+    return {};
+  }
+
+  function saveStars() {
+    Platform.storage.set(STORAGE_STARS, bestStars);
+  }
+
+  function getTotalStars() {
+    var sum = 0;
+    for (var i = 0; i < Engine.LEVELS.length; i++) {
+      sum += bestStars[Engine.LEVELS[i].id] || 0;
+    }
+    return sum;
+  }
+
+  function getLabStars(labId) {
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < Engine.LEVELS.length; i++) {
+      if (Engine.LEVELS[i].labId === labId) {
+        sum += bestStars[Engine.LEVELS[i].id] || 0;
+        count += 3;
+      }
+    }
+    return { earned: sum, max: count };
+  }
+
+  function tr(key, vars) {
+    return I18n.t(lang, key, vars);
+  }
+
+  function getThemePalette() {
+    var isLight = document.documentElement.classList.contains('light');
+    if (isLight) {
+      return {
+        boardBg: '#dbe4f0',
+        floorA: '#f8fafc',
+        floorB: '#eef2f7',
+        floorGrid: '#cbd5e1',
+        floorBolt: '#94a3b8',
+        wallBase: '#475569',
+        wallTop: '#64748b',
+        wallBevel: '#334155',
+        wallSeam: 'rgba(15, 23, 42, 0.25)',
+        hazardBg: '#272022',
+        btnBg: '#334155'
+      };
+    }
+    return {
+      boardBg: '#0b1220',
+      floorA: '#131f36',
+      floorB: '#16243e',
+      floorGrid: '#223456',
+      floorBolt: '#2c426b',
+      wallBase: '#24324d',
+      wallTop: '#334669',
+      wallBevel: '#182238',
+      wallSeam: 'rgba(148, 163, 184, 0.16)',
+      hazardBg: '#1f1618',
+      btnBg: '#1e293b'
+    };
+  }
+
+  function setTip(text, mode, isOverride) {
+    tipOverride = isOverride ? { text: text, mode: mode } : null;
+    tipTextEl.textContent = text;
+    tipBannerEl.classList.remove('is-warn', 'is-hint', 'is-flip', 'is-good');
+    if (mode === 'warn') tipBannerEl.classList.add('is-warn');
+    else if (mode === 'hint') tipBannerEl.classList.add('is-hint');
+    else if (mode === 'flip') tipBannerEl.classList.add('is-flip');
+    else if (mode === 'good') tipBannerEl.classList.add('is-good');
+  }
+
+  function updateSoundButton() {
+    var muted = Sound.isMuted();
+    soundBtn.textContent = muted ? '🔇' : '🔊';
+    soundBtn.title = muted ? tr('soundOff') : tr('soundOn');
+  }
+
+  function renderLabTabs() {
+    labTabsEl.innerHTML = '';
+    for (var i = 0; i < Engine.LABS.length; i++) {
+      (function (lab) {
+        var st = getLabStars(lab.id);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lab-tab' + (lab.id === activeLabId ? ' active' : '');
+
+        var left = document.createElement('div');
+        var t = document.createElement('div');
+        t.className = 'lab-tab-title';
+        t.textContent = lab.name[lang];
+        left.appendChild(t);
+
+        var right = document.createElement('div');
+        right.className = 'lab-tab-stars';
+        right.textContent = '⭐ ' + st.earned + '/' + st.max;
+
+        btn.appendChild(left);
+        btn.appendChild(right);
+        btn.addEventListener('click', function () {
+          activeLabId = lab.id;
+          for (var j = 0; j < Engine.LEVELS.length; j++) {
+            if (Engine.LEVELS[j].labId === lab.id) {
+              loadLevel(j);
+              break;
+            }
+          }
+        });
+        labTabsEl.appendChild(btn);
+      })(Engine.LABS[i]);
+    }
+  }
+
+  function renderLevelPills() {
+    levelPillsEl.innerHTML = '';
+    for (var i = 0; i < Engine.LEVELS.length; i++) {
+      (function (idx) {
+        var lvl = Engine.LEVELS[idx];
+        if (lvl.labId !== activeLabId) return;
+        var stars = bestStars[lvl.id] || 0;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lvl-pill' + (idx === levelIndex ? ' active' : '');
+        btn.title = lvl.name[lang];
+
+        var numSpan = document.createElement('span');
+        numSpan.textContent = String(lvl.id);
+
+        var starSpan = document.createElement('span');
+        starSpan.className = 'pill-stars' + (stars === 0 ? ' empty' : '');
+        starSpan.textContent = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '☆☆☆';
+
+        btn.appendChild(numSpan);
+        btn.appendChild(starSpan);
+        btn.addEventListener('click', function () {
+          loadLevel(idx);
+        });
+        levelPillsEl.appendChild(btn);
+      })(i);
+    }
+  }
+
+  function renderLegend() {
+    var items = [
+      { cls: 'badge-s', label: 'S', key: 'legendS', labs: [1, 2, 3] },
+      { cls: 'badge-n', label: 'N', key: 'legendN', labs: [1, 2, 3] },
+      { cls: 'badge-fe', label: 'Fe', key: 'legendFe', labs: [1, 2, 3] },
+      { cls: 'badge-p', label: '⇄', key: 'legendP', labs: [1, 2, 3] },
+      { cls: 'badge-glass', label: '🧊', key: 'legendGlass', labs: [2, 3] },
+      { cls: 'badge-cu', label: 'Cu', key: 'legendCopper', labs: [2, 3] },
+      { cls: 'badge-k', label: '🧭', key: 'legendCompass', labs: [3] },
+      { cls: 'badge-c', label: 'C', key: 'legendGraphite', labs: [3] },
+      { cls: 'badge-m', label: 'S', key: 'legendMagS', labs: [3] }
+    ];
+
+    legendBarEl.innerHTML = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.labs.indexOf(activeLabId) === -1) continue;
+      var div = document.createElement('div');
+      div.className = 'legend-item';
+      var b = document.createElement('span');
+      b.className = 'badge ' + it.cls;
+      b.textContent = it.label;
+      var txt = document.createElement('span');
+      txt.textContent = tr(it.key);
+      div.appendChild(b);
+      div.appendChild(txt);
+      legendBarEl.appendChild(div);
+    }
+    touchGuideEl.textContent = Platform.isTouchCapable() ? tr('touchHint') : tr('desktopHint');
+  }
+
+  function updateAllLabels() {
+    appTitleEl.textContent = tr('appTitle');
+    polePrefixEl.textContent = tr('poleLabel');
+    movesLabelEl.textContent = tr('moves');
+    notebookBtnText.textContent = tr('notebookBtn');
+    skinsBtn.textContent = tr('skinsBtn');
+    langBtn.textContent = lang.toUpperCase();
+    langBtn.title = tr('langToggleTitle');
+
+    undoBtn.textContent = tr('undo');
+    undoBtn.title = tr('undoTitle');
+    restartBtn.textContent = tr('restart');
+    restartBtn.title = tr('restartTitle');
+    hintBtn.textContent = tr('hint');
+    hintBtn.title = tr('hintTitle');
+
+    zapTextEl.textContent = tr('zapText');
+    zapUndoBtn.textContent = tr('zapUndo');
+    zapRestartBtn.textContent = tr('zapRestart');
+
+    modalReplayBtn.textContent = tr('replay');
+    notebookTitleEl.textContent = tr('notebookTitle');
+    notebookIntroEl.textContent = tr('notebookIntro');
+    skinsTitleEl.textContent = tr('skinsTitle');
+    skinsIntroEl.textContent = tr('skinsIntro');
+
+    updateSoundButton();
+    renderLabTabs();
+    renderLevelPills();
+    renderLegend();
+    updateHUD();
+
+    if (levelData && !tipOverride) {
+      setTip(Engine.LEVELS[levelIndex].tip[lang]);
+    }
+  }
+
+  function updateHUD() {
+    if (!levelData || !currentState) return;
+    var lvl = Engine.LEVELS[levelIndex];
+    levelLabelEl.textContent = tr('levelSub', {
+      id: lvl.id,
+      total: Engine.LEVELS.length,
+      name: lvl.name[lang]
+    });
+    movesCountEl.textContent = String(moves);
+    parLabelEl.textContent = '· ' + tr('goalPar', { par: lvl.par });
+    totalStarsEl.textContent = String(getTotalStars());
+    maxStarsEl.textContent = String(Engine.LEVELS.length * 3);
+
+    var pol = currentState.bot.pol;
+    botPolBadgeEl.classList.remove('pol-n', 'pol-s');
+    botPolBadgeEl.classList.add(pol === 'N' ? 'pol-n' : 'pol-s');
+    botPolTextEl.textContent = pol === 'N' ? tr('poleN') : tr('poleS');
+
+    var hasNewNote = lvl.newFeature && !seenNotes[lvl.newFeature];
+    notebookDotEl.classList.toggle('hidden', !hasNewNote);
+
+    undoBtn.disabled = history.length === 0 || !!activeAnim;
+    hintBtn.disabled = isWon || isZapped || !!activeAnim;
+    zapBannerEl.classList.toggle('hidden', !isZapped);
+  }
+
+  function resizeCanvas() {
+    if (!levelData) return;
+    var availW = Math.max(260, (boardWrap.clientWidth || 720) - 20);
+    var maxH = Math.min(440, Math.max(240, window.innerHeight - 380));
+    var tW = Math.floor((availW - boardPad * 2) / levelData.W);
+    var tH = Math.floor((maxH - boardPad * 2) / levelData.H);
+    tileSize = Math.max(38, Math.min(72, Math.min(tW, tH)));
+
+    cssW = levelData.W * tileSize + boardPad * 2;
+    cssH = levelData.H * tileSize + boardPad * 2;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function loadLevel(idx) {
+    if (winModalTimer) {
+      clearTimeout(winModalTimer);
+      winModalTimer = null;
+    }
+    levelIndex = Math.max(0, Math.min(Engine.LEVELS.length - 1, idx));
+    var lvl = Engine.LEVELS[levelIndex];
+    activeLabId = lvl.labId;
+    levelData = Engine.parseLevel(lvl);
+    currentState = Engine.cloneState(levelData.startState);
+    history = [];
+    moves = 0;
+    isZapped = false;
+    isWon = false;
+    activeAnim = null;
+    hoveredMagnet = null;
+    hintMagnet = null;
+    pulseRings = [];
+    particles = [];
+    noMoveFlash = null;
+    activePointer = null;
+    winModalEl.classList.add('hidden');
+
+    setTip(lvl.tip[lang]);
+    resizeCanvas();
+    renderLabTabs();
+    renderLevelPills();
+    renderLegend();
+    updateHUD();
+  }
+
+  function restartLevel() {
+    loadLevel(levelIndex);
+  }
+
+  function undoMove() {
+    if (history.length === 0 || activeAnim) return;
+    if (winModalTimer) {
+      clearTimeout(winModalTimer);
+      winModalTimer = null;
+    }
+    var prev = history.pop();
+    currentState = Engine.cloneState(prev.state);
+    moves = prev.moves;
+    isZapped = false;
+    isWon = false;
+    hintMagnet = null;
+    winModalEl.classList.add('hidden');
+    setTip(Engine.LEVELS[levelIndex].tip[lang]);
+    updateHUD();
+  }
+
+  function showHint() {
+    if (isWon || isZapped || activeAnim) return;
+    var hint = Engine.findBestNextMove(
+      levelData.grid,
+      currentState,
+      levelData.magnets,
+      5000
+    );
+    if (hint.status === 'ok') {
+      hintMagnet = hint.magnet;
+      Sound.playHint();
+      var colName = hint.magnet.type === 'S' ? tr('hintColorS') : tr('hintColorN');
+      setTip(
+        tr('hintResult', { color: colName, rem: hint.movesRemaining }),
+        'hint',
+        true
+      );
+    } else {
+      Sound.playNoMove();
+      setTip(tr('hintStuck'), 'warn', true);
+    }
+  }
+
+  function openNotebookModal() {
+    var lvl = Engine.LEVELS[levelIndex];
+    if (lvl.newFeature && !seenNotes[lvl.newFeature]) {
+      seenNotes[lvl.newFeature] = true;
+      Platform.storage.set(STORAGE_SEEN_NOTES, seenNotes);
+      updateHUD();
+    }
+
+    notebookGridEl.innerHTML = '';
+    for (var i = 0; i < I18n.NOTEBOOK_ENTRIES.length; i++) {
+      var entry = I18n.NOTEBOOK_ENTRIES[i];
+      var card = document.createElement('article');
+      card.className = 'note-card' + (lvl.newFeature === entry.id ? ' is-highlight' : '');
+
+      var head = document.createElement('div');
+      head.className = 'note-head';
+
+      var badge = document.createElement('span');
+      badge.className = 'note-badge';
+      badge.style.background = entry.color;
+      badge.textContent = entry.badge;
+
+      var title = document.createElement('span');
+      title.textContent = entry.title[lang];
+
+      head.appendChild(badge);
+      head.appendChild(title);
+
+      var fact = document.createElement('p');
+      fact.className = 'note-fact';
+      fact.textContent = entry.fact[lang];
+
+      var rule = document.createElement('p');
+      rule.className = 'note-rule';
+      rule.textContent = tr('ruleLabel') + ' ' + entry.rule[lang];
+
+      card.appendChild(head);
+      card.appendChild(fact);
+      card.appendChild(rule);
+      notebookGridEl.appendChild(card);
+    }
+    notebookModalEl.classList.remove('hidden');
+  }
+
+  function openSkinsModal() {
+    var total = getTotalStars();
+    skinsGridEl.innerHTML = '';
+    for (var i = 0; i < Engine.SKINS.length; i++) {
+      (function (skin) {
+        var unlocked = total >= skin.reqStars;
+        var equipped = activeSkin === skin.id;
+
+        var card = document.createElement('div');
+        card.className = 'skin-card' + (equipped ? ' equipped' : '');
+
+        var head = document.createElement('div');
+        head.className = 'note-head';
+        var icon = document.createElement('span');
+        icon.textContent = skin.id === 'astro' ? '🧑‍🚀' : (skin.id === 'ninja' ? '🥷' : (skin.id === 'golden' ? '👑' : '🤖'));
+        var title = document.createElement('span');
+        title.textContent = skin.name[lang];
+        head.appendChild(icon);
+        head.appendChild(title);
+
+        var desc = document.createElement('p');
+        desc.className = 'note-fact';
+        desc.textContent = skin.desc[lang];
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm ' + (equipped ? 'btn-primary' : (unlocked ? 'btn-restart' : 'btn-secondary'));
+        btn.disabled = !unlocked || equipped;
+        btn.textContent = equipped
+          ? tr('skinSelected')
+          : (unlocked ? tr('skinSelect') : tr('skinLocked', { req: skin.reqStars, cur: total }));
+
+        btn.addEventListener('click', function () {
+          if (!unlocked) return;
+          activeSkin = skin.id;
+          Platform.storage.set(STORAGE_SKIN, activeSkin);
+          Sound.playSkinSelect();
+          openSkinsModal();
+        });
+
+        card.appendChild(head);
+        card.appendChild(desc);
+        card.appendChild(btn);
+        skinsGridEl.appendChild(card);
+      })(Engine.SKINS[i]);
+    }
+    skinsModalEl.classList.remove('hidden');
+  }
+
+  function spawnParticles(gx, gy, color, count, speed) {
+    var cx = boardPad + (gx + 0.5) * tileSize;
+    var cy = boardPad + (gy + 0.5) * tileSize;
+    var now = performance.now();
+    for (var i = 0; i < count; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = (0.35 + Math.random() * 0.85) * (speed || 110);
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 2.5 + Math.random() * 4,
+        color: color,
+        start: now,
+        life: 450 + Math.random() * 400
+      });
+    }
+  }
+
+  function spawnConfetti(gx, gy) {
+    var palette = ['#facc15', '#34d399', '#60a5fa', '#f472b6', '#fb7185', '#a78bfa'];
+    var cx = boardPad + (gx + 0.5) * tileSize;
+    var cy = boardPad + (gy + 0.5) * tileSize;
+    var now = performance.now();
+    for (var i = 0; i < 42; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = 70 + Math.random() * 210;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        gravity: 260,
+        size: 4 + Math.random() * 5,
+        color: palette[i % palette.length],
+        start: now,
+        life: 900 + Math.random() * 500
+      });
+    }
+  }
+
+  function showWinModal(stars, unlockedSkin) {
+    var lvl = Engine.LEVELS[levelIndex];
+    modalStarsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+
+    if (levelIndex === Engine.LEVELS.length - 1) {
+      modalTitleEl.textContent = tr('winGameCompleteTitle');
+      modalSubtitleEl.textContent = tr('winGameCompleteSub', {
+        moves: moves,
+        stars: getTotalStars(),
+        maxStars: Engine.LEVELS.length * 3
+      });
+      modalNextBtn.textContent = tr('playFromStart');
+    } else {
+      var nextLvl = Engine.LEVELS[levelIndex + 1];
+      if (stars === 3) {
+        modalTitleEl.textContent = tr('winPerfectTitle');
+        modalSubtitleEl.textContent = tr('winPerfectSub', { name: lvl.name[lang], moves: moves });
+      } else if (stars === 2) {
+        modalTitleEl.textContent = tr('winGreatTitle');
+        modalSubtitleEl.textContent = tr('winGreatSub', { moves: moves, par: lvl.par });
+      } else {
+        modalTitleEl.textContent = tr('winOkTitle');
+        modalSubtitleEl.textContent = tr('winOkSub', { moves: moves, par: lvl.par });
+      }
+      modalNextBtn.textContent = nextLvl.labId !== lvl.labId ? tr('nextLab') : tr('nextLevel');
+    }
+
+    if (unlockedSkin) {
+      skinToastEl.textContent = tr('skinUnlockedToast', { skin: unlockedSkin.name[lang] });
+      skinToastEl.classList.remove('hidden');
+    } else {
+      skinToastEl.classList.add('hidden');
+    }
+
+    winModalEl.classList.remove('hidden');
+  }
+
+  function triggerMagnet(mx, my) {
+    if (activeAnim || isWon || isZapped) return;
+    var ch = levelData.grid[my] && levelData.grid[my][mx];
+    if (ch !== 'S' && ch !== 'N') return;
+
+    var preview = Engine.getPreviewEffects(levelData.grid, currentState, mx, my);
+    var res = Engine.simulatePulse(levelData.grid, currentState, mx, my, { recordSteps: true });
+    var now = performance.now();
+
+    if (!res.movedAny) {
+      Sound.playNoMove();
+      noMoveFlash = { x: mx, y: my, start: now };
+      return;
+    }
+
+    history.push({
+      state: Engine.cloneState(currentState),
+      moves: moves
+    });
+    moves += 1;
+    hintMagnet = null;
+    Platform.haptics.pulse();
+
+    var botAction = null;
+    for (var i = 0; i < preview.affected.length; i++) {
+      if (preview.affected[i].kind === 'bot') {
+        botAction = preview.affected[i].action;
+        break;
+      }
+    }
+    if (botAction === 'push') Sound.playPush();
+    else Sound.playPull();
+
+    if (res.compassRotated) {
+      Sound.playCompassTick();
+      Platform.haptics.compass();
+    }
+
+    pulseRings.push({
+      x: mx,
+      y: my,
+      color: ch === 'S' ? '#60a5fa' : '#f87171',
+      start: now
+    });
+
+    var startDoor = Engine.isDoorOpen(levelData.grid, currentState);
+    var startFrame = {
+      bot: { x: currentState.bot.x, y: currentState.bot.y, pol: currentState.bot.pol },
+      blocks: currentState.blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
+      compasses: currentState.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+      doorOpen: startDoor
+    };
+
+    var frames = [startFrame].concat(res.steps);
+    var segCount = Math.max(1, frames.length - 1);
+
+    activeAnim = {
+      mx: mx,
+      my: my,
+      mType: ch,
+      frames: frames,
+      startCompasses: startFrame.compasses,
+      targetCompasses: res.compasses,
+      segCount: segCount,
+      totalDuration: Math.max(res.compassRotated ? COMPASS_MS : STEP_MS, segCount * STEP_MS),
+      startTime: now,
+      playedDoorSound: false,
+      res: res
+    };
+
+    updateHUD();
+  }
+
+  function finalizeAnimation(anim, now) {
+    var res = anim.res;
+    currentState = {
+      bot: { x: res.bot.x, y: res.bot.y, pol: res.bot.pol },
+      blocks: res.blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
+      compasses: res.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; })
+    };
+    activeAnim = null;
+
+    if (res.flipped) {
+      Sound.playFlip();
+      Platform.haptics.flip();
+      pulseRings.push({
+        x: currentState.bot.x,
+        y: currentState.bot.y,
+        color: '#c084fc',
+        start: now
+      });
+      setTip(currentState.bot.pol === 'S' ? tr('flippedToS') : tr('flippedToN'), 'flip', true);
+    } else if (res.copperBraked && !res.zapped && !res.won) {
+      Sound.playCopperBrake();
+      Platform.haptics.copper();
+      spawnParticles(currentState.bot.x, currentState.bot.y, '#fbbf24', 12, 85);
+      setTip(tr('copperBrakedTip'), 'good', true);
+    } else if (res.compassAligned && !res.zapped && !res.won) {
+      setTip(tr('compassAlignedTip'), 'good', true);
+    } else if (!res.zapped && !res.won) {
+      setTip(Engine.LEVELS[levelIndex].tip[lang]);
+    }
+
+    if (res.zapped) {
+      isZapped = true;
+      Sound.playZap();
+      Platform.haptics.zap();
+      shakeTime = now;
+      spawnParticles(currentState.bot.x, currentState.bot.y, '#facc15', 22, 160);
+      setTip(tr('zapTip'), 'warn', true);
+    } else if (res.won) {
+      isWon = true;
+      Sound.playWin();
+      Platform.haptics.win();
+      spawnConfetti(currentState.bot.x, currentState.bot.y);
+
+      var prevTotal = getTotalStars();
+      var lvl = Engine.LEVELS[levelIndex];
+      var stars = moves <= lvl.par ? 3 : (moves <= lvl.par + 2 ? 2 : 1);
+      if ((bestStars[lvl.id] || 0) < stars) {
+        bestStars[lvl.id] = stars;
+        saveStars();
+      }
+      var newTotal = getTotalStars();
+      var newlyUnlocked = null;
+      for (var si = 0; si < Engine.SKINS.length; si++) {
+        var sk = Engine.SKINS[si];
+        if (sk.reqStars > 0 && prevTotal < sk.reqStars && newTotal >= sk.reqStars) {
+          newlyUnlocked = sk;
+        }
+      }
+
+      renderLabTabs();
+      renderLevelPills();
+      winModalTimer = setTimeout(function () {
+        showWinModal(stars, newlyUnlocked);
+      }, 420);
+    } else if (!res.copperBraked) {
+      Sound.playBounce();
+      Platform.haptics.bounce();
+      spawnParticles(currentState.bot.x, currentState.bot.y, '#94a3b8', 6, 65);
+    }
+
+    updateHUD();
+  }
+
+  // Canvas Drawing
+  function roundRectPath(x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function tileToPx(gx, gy) {
+    return { x: boardPad + gx * tileSize, y: boardPad + gy * tileSize };
+  }
+
+  function pxToTile(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    var x = clientX - rect.left - boardPad;
+    var y = clientY - rect.top - boardPad;
+    var gx = Math.floor(x / tileSize);
+    var gy = Math.floor(y / tileSize);
+    if (gx < 0 || gx >= levelData.W || gy < 0 || gy >= levelData.H) return null;
+    return { x: gx, y: gy };
+  }
+
+  function drawWall(px, py, s, pal) {
+    roundRectPath(px + 2, py + 2, s - 4, s - 4, 8);
+    ctx.fillStyle = pal.wallBevel;
+    ctx.fill();
+    roundRectPath(px + 3, py + 3, s - 6, s - 9, 7);
+    ctx.fillStyle = pal.wallBase;
+    ctx.fill();
+    roundRectPath(px + 6, py + 6, s - 12, s - 16, 4);
+    ctx.fillStyle = pal.wallTop;
+    ctx.fill();
+    ctx.strokeStyle = pal.wallSeam;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px + 9, py + s * 0.45);
+    ctx.lineTo(px + s - 9, py + s * 0.45);
+    ctx.stroke();
+  }
+
+  function drawGlassWall(px, py, s) {
+    var pad = 4;
+    roundRectPath(px + pad, py + pad, s - pad * 2, s - pad * 2, 7);
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.22)';
+    ctx.fill();
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(px + s * 0.22, py + s * 0.72);
+    ctx.lineTo(px + s * 0.56, py + s * 0.22);
+    ctx.moveTo(px + s * 0.5, py + s * 0.76);
+    ctx.lineTo(px + s * 0.76, py + s * 0.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCopperPad(px, py, s, now) {
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+    var pad = s * 0.1;
+    roundRectPath(px + pad, py + pad, s - pad * 2, s - pad * 2, 9);
+    var grad = ctx.createLinearGradient(px, py, px + s, py + s);
+    grad.addColorStop(0, '#f59e0b');
+    grad.addColorStop(0.5, '#b45309');
+    grad.addColorStop(1, '#78350f');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.strokeStyle = '#fcd34d';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(now * 0.0012);
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([s * 0.12, s * 0.08]);
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '900 ' + Math.round(s * 0.24) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Cu', cx, cy + 1);
+  }
+
+  function drawCompass(px, py, s, angle, targetDir, aligned, previewDir) {
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+    var r = s * 0.39;
+
+    ctx.save();
+    if (aligned) {
+      var halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 1.3);
+      halo.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+      halo.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = aligned ? '#34d399' : '#d97706';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    var targetAng = DIR_ANGLES[targetDir];
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 3, targetAng - 0.52, targetAng + 0.52);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(targetAng) * (r + 1), cy + Math.sin(targetAng) * (r + 1), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (previewDir) {
+      var pAng = DIR_ANGLES[previewDir];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(pAng);
+      ctx.strokeStyle = previewDir === targetDir ? '#34d399' : '#facc15';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.78, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    var nLen = r * 0.72;
+    var nW = s * 0.09;
+
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(nLen, 0);
+    ctx.lineTo(0, -nW);
+    ctx.lineTo(0, nW);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(-nLen * 0.85, 0);
+    ctx.lineTo(0, -nW);
+    ctx.lineTo(0, nW);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#fde047';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawGoal(px, py, s, now) {
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+    var r = s * 0.34;
+
+    ctx.save();
+    var grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r * 1.25);
+    grad.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(cx, cy);
+    ctx.rotate(now * 0.002);
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([s * 0.14, s * 0.08]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(-now * 0.0045);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([s * 0.1, s * 0.08]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var ang = (i * Math.PI) / 4;
+      var rad = i % 2 === 0 ? s * 0.15 : s * 0.06;
+      var sx = Math.cos(ang) * rad;
+      var sy = Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHazard(px, py, s, now, pal) {
+    var pad = s * 0.12;
+    roundRectPath(px + pad, py + pad, s - pad * 2, s - pad * 2, 7);
+    ctx.fillStyle = pal.hazardBg;
+    ctx.fill();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
+    ctx.lineWidth = 1.5;
+    for (var k = 1; k <= 3; k++) {
+      var lx = px + pad + ((s - pad * 2) * k) / 4;
+      ctx.beginPath();
+      ctx.moveTo(lx, py + pad + 3);
+      ctx.lineTo(lx, py + s - pad - 3);
+      ctx.stroke();
+    }
+
+    var jitter = Math.sin(now * 0.018 + px) * 3;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(px + s * 0.24, py + s * 0.55);
+    ctx.lineTo(px + s * 0.43, py + s * 0.34 + jitter);
+    ctx.lineTo(px + s * 0.57, py + s * 0.64 - jitter);
+    ctx.lineTo(px + s * 0.76, py + s * 0.42);
+    ctx.stroke();
+  }
+
+  function drawButtonTile(px, py, s, pressed, pal) {
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+    roundRectPath(px + s * 0.16, py + s * 0.16, s * 0.68, s * 0.68, 8);
+    ctx.fillStyle = pal.btnBg;
+    ctx.fill();
+    ctx.strokeStyle = pressed ? '#34d399' : '#f59e0b';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.2, 0, Math.PI * 2);
+    ctx.fillStyle = pressed ? '#10b981' : '#f59e0b';
+    ctx.fill();
+
+    ctx.fillStyle = pressed ? '#ecfdf5' : '#fef3c7';
+    ctx.font = '800 ' + Math.round(s * 0.19) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('●', cx, cy + 0.5);
+  }
+
+  function drawDoorTile(px, py, s, doorOpen, now) {
+    ctx.fillStyle = '#475569';
+    roundRectPath(px + s * 0.22, py + 3, s * 0.56, s * 0.14, 3);
+    ctx.fill();
+    roundRectPath(px + s * 0.22, py + s - s * 0.17, s * 0.56, s * 0.14, 3);
+    ctx.fill();
+
+    if (doorOpen) {
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px + s * 0.5, py + s * 0.19);
+      ctx.lineTo(px + s * 0.5, py + s * 0.81);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      var pulse = 0.75 + 0.25 * Math.sin(now * 0.012);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.45 * pulse) + ')';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(px + s * 0.5, py + s * 0.15);
+      ctx.lineTo(px + s * 0.5, py + s * 0.85);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px + s * 0.5, py + s * 0.15);
+      ctx.lineTo(px + s * 0.5, py + s * 0.85);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPolarityPad(px, py, s, now) {
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+    var r = s * 0.36;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(now * 0.0014);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.rotate(-now * 0.0014);
+
+    ctx.fillStyle = 'rgba(139, 92, 246, 0.28)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f3e8ff';
+    ctx.font = '900 ' + Math.round(s * 0.34) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⇄', 0, 1);
+    ctx.restore();
+  }
+
+  function drawMagnet(px, py, s, type, isHovered, isHint, isNoMove, now) {
+    var isS = type === 'S';
+    var primary = isS ? '#2563eb' : '#dc2626';
+    var glow = isS ? '#60a5fa' : '#f87171';
+    var dark = isS ? '#1e3a8a' : '#7f1d1d';
+    var cx = px + s / 2;
+    var cy = py + s / 2;
+
+    var shakeX = isNoMove ? Math.sin((now - isNoMove.start) * 0.06) * 4 : 0;
+
+    ctx.save();
+    ctx.translate(shakeX, 0);
+
+    roundRectPath(px + 3, py + 3, s - 6, s - 6, 11);
+    ctx.fillStyle = '#334155';
+    ctx.fill();
+    ctx.strokeStyle = isHovered ? '#fde047' : '#64748b';
+    ctx.lineWidth = isHovered ? 2.8 : 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = '#d97706';
+    var cw = s * 0.28;
+    var ch = 4;
+    ctx.fillRect(cx - cw / 2, py + 3, cw, ch);
+    ctx.fillRect(cx - cw / 2, py + s - 7, cw, ch);
+    ctx.fillRect(px + 3, cy - cw / 2, ch, cw);
+    ctx.fillRect(px + s - 7, cy - cw / 2, ch, cw);
+
+    var pad = s * 0.14;
+    roundRectPath(px + pad, py + pad, s - pad * 2, s - pad * 2, 9);
+    var grad = ctx.createLinearGradient(px, py, px + s, py + s);
+    grad.addColorStop(0, glow);
+    grad.addColorStop(0.55, primary);
+    grad.addColorStop(1, dark);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    if (isHovered) {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+      ctx.lineWidth = 2.5;
+      roundRectPath(px + 1, py + 1, s - 2, s - 2, 12);
+      ctx.stroke();
+    }
+
+    if (isHint) {
+      var hp = 0.55 + 0.45 * Math.sin(now * 0.008);
+      ctx.strokeStyle = 'rgba(250, 204, 21, ' + hp + ')';
+      ctx.lineWidth = 3.5;
+      roundRectPath(px - 2, py - 2, s + 4, s + 4, 14);
+      ctx.stroke();
+
+      var bob = Math.sin(now * 0.009) * 4;
+      ctx.fillStyle = '#facc15';
+      ctx.font = '900 ' + Math.round(s * 0.28) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('▼', cx, py - 4 + bob);
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 ' + Math.round(s * 0.42) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(type, cx, cy + 1);
+
+    ctx.restore();
+  }
+
+  function drawBlock(block, s) {
+    var pos = tileToPx(block.x, block.y);
+    var pad = s * 0.1;
+    var x = pos.x + pad;
+    var y = pos.y + pad;
+    var w = s - pad * 2;
+
+    if (block.kind === 'graphite') {
+      roundRectPath(x, y, w, w, 9);
+      var gGrad = ctx.createLinearGradient(x, y, x + w, y + w);
+      gGrad.addColorStop(0, '#6366f1');
+      gGrad.addColorStop(0.45, '#312e81');
+      gGrad.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = gGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#a5b4fc';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(199, 210, 254, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + 5);
+      ctx.lineTo(x + w - 5, y + w / 2);
+      ctx.lineTo(x + w / 2, y + w - 5);
+      ctx.lineTo(x + 5, y + w / 2);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.fillStyle = '#eef2ff';
+      ctx.font = '900 ' + Math.round(s * 0.34) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('C', x + w / 2, y + w / 2 + 1);
+      return;
+    }
+
+    if (block.kind === 'mag_S') {
+      roundRectPath(x, y, w, w, 7);
+      var mGrad = ctx.createLinearGradient(x, y, x + w, y + w);
+      mGrad.addColorStop(0, '#60a5fa');
+      mGrad.addColorStop(0.45, '#1d4ed8');
+      mGrad.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = mGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#bfdbfe';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      roundRectPath(x + 5, y + 5, w - 10, w - 10, 4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 ' + Math.round(s * 0.34) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('S', x + w / 2, y + w / 2 + 1);
+      return;
+    }
+
+    roundRectPath(x, y, w, w, 9);
+    var grad = ctx.createLinearGradient(x, y, x + w, y + w);
+    grad.addColorStop(0, '#94a3b8');
+    grad.addColorStop(0.5, '#64748b');
+    grad.addColorStop(1, '#475569');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    roundRectPath(x + 5, y + 5, w - 10, w - 10, 5);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    var rOff = 7;
+    var pts = [
+      [x + rOff, y + rOff],
+      [x + w - rOff, y + rOff],
+      [x + rOff, y + w - rOff],
+      [x + w - rOff, y + w - rOff]
+    ];
+    for (var i = 0; i < pts.length; i++) {
+      ctx.beginPath();
+      ctx.arc(pts[i][0], pts[i][1], 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 ' + Math.round(s * 0.3) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Fe', x + w / 2, y + w / 2 + 1);
+  }
+
+  function drawBot(gx, gy, pol, s, now, lookDx, lookDy) {
+    var pos = tileToPx(gx, gy);
+    var cx = pos.x + s / 2;
+    var cy = pos.y + s / 2;
+    var isS = pol === 'S';
+    var mainCol = isS ? '#2563eb' : '#ef4444';
+    var lightCol = isS ? '#60a5fa' : '#fca5a5';
+    var darkCol = isS ? '#1e40af' : '#991b1b';
+
+    var pad = s * 0.11;
+    var x = pos.x + pad;
+    var y = pos.y + pad + 2;
+    var w = s - pad * 2;
+    var h = s - pad * 2 - 2;
+
+    ctx.save();
+    var aura = ctx.createRadialGradient(cx, cy, s * 0.1, cx, cy, s * 0.56);
+    aura.addColorStop(0, isS ? 'rgba(59, 130, 246, 0.35)' : 'rgba(239, 68, 68, 0.35)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (activeSkin !== 'golden') {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 2);
+      ctx.lineTo(cx, y - s * 0.08);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, y - s * 0.09, s * 0.06, 0, Math.PI * 2);
+      ctx.fillStyle = isZapped ? '#facc15' : lightCol;
+      ctx.fill();
+    }
+
+    roundRectPath(x, y, w, h, 12);
+    var bGrad = ctx.createLinearGradient(x, y, x, y + h);
+    bGrad.addColorStop(0, lightCol);
+    bGrad.addColorStop(0.25, mainCol);
+    bGrad.addColorStop(1, darkCol);
+    ctx.fillStyle = bGrad;
+    ctx.fill();
+    ctx.strokeStyle = activeSkin === 'golden' ? '#facc15' : '#ffffff';
+    ctx.lineWidth = activeSkin === 'golden' ? 2.8 : 2;
+    ctx.stroke();
+
+    if (activeSkin === 'astro') {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 1, w * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (activeSkin === 'ninja') {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x - 1, y + 2, w + 2, h * 0.16);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + w, y + 5);
+      ctx.lineTo(x + w + 7, y + 1);
+      ctx.moveTo(x + w, y + 7);
+      ctx.lineTo(x + w + 8, y + 8);
+      ctx.stroke();
+    }
+
+    if (activeSkin === 'golden') {
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.28, y + 1);
+      ctx.lineTo(cx - w * 0.3, y - s * 0.14);
+      ctx.lineTo(cx - w * 0.12, y - s * 0.05);
+      ctx.lineTo(cx, y - s * 0.18);
+      ctx.lineTo(cx + w * 0.12, y - s * 0.05);
+      ctx.lineTo(cx + w * 0.3, y - s * 0.14);
+      ctx.lineTo(cx + w * 0.28, y + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    var vx = x + w * 0.14;
+    var vy = y + h * 0.16;
+    var vw = w * 0.72;
+    var vh = h * 0.36;
+    roundRectPath(vx, vy, vw, vh, 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+
+    var eyeL = vx + vw * 0.3 + lookDx * 2.5;
+    var eyeR = vx + vw * 0.7 + lookDx * 2.5;
+    var eyeY = vy + vh * 0.52 + lookDy * 2;
+    var blink = (now % 3800) > 3660;
+
+    if (isZapped) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.2;
+      var er = s * 0.05;
+      [eyeL, eyeR].forEach(function (ex) {
+        ctx.beginPath();
+        ctx.moveTo(ex - er, eyeY - er);
+        ctx.lineTo(ex + er, eyeY + er);
+        ctx.moveTo(ex + er, eyeY - er);
+        ctx.lineTo(ex - er, eyeY + er);
+        ctx.stroke();
+      });
+    } else if (isWon) {
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.5;
+      [eyeL, eyeR].forEach(function (ex) {
+        ctx.beginPath();
+        ctx.arc(ex, eyeY + 2, s * 0.055, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      });
+    } else if (blink) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      [eyeL, eyeR].forEach(function (ex) {
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 0.05, eyeY);
+        ctx.lineTo(ex + s * 0.05, eyeY);
+        ctx.stroke();
+      });
+    } else {
+      ctx.fillStyle = activeSkin === 'ninja' ? '#facc15' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(eyeL, eyeY, s * 0.055, 0, Math.PI * 2);
+      ctx.arc(eyeR, eyeY, s * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 ' + Math.round(s * 0.25) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pol, cx, y + h * 0.76);
+
+    ctx.restore();
+  }
+
+  function drawPreviewOverlay(now, previewData) {
+    if (!hoveredMagnet || activeAnim || isWon || isZapped || !previewData) return;
+    var mType = hoveredMagnet.type;
+    var beamColor = mType === 'S' ? 'rgba(59, 130, 246, 0.22)' : 'rgba(239, 68, 68, 0.22)';
+    var lineColor = mType === 'S' ? 'rgba(147, 197, 253, 0.7)' : 'rgba(252, 165, 165, 0.7)';
+
+    ctx.save();
+    for (var ri = 0; ri < previewData.rays.length; ri++) {
+      var ray = previewData.rays[ri];
+      for (var ci = 0; ci < ray.cells.length; ci++) {
+        var cell = ray.cells[ci];
+        var pos = tileToPx(cell.x, cell.y);
+        ctx.fillStyle = beamColor;
+        ctx.fillRect(pos.x + 4, pos.y + 4, tileSize - 8, tileSize - 8);
+      }
+      if (ray.cells.length > 0) {
+        var mPos = tileToPx(hoveredMagnet.x, hoveredMagnet.y);
+        var last = tileToPx(ray.cells[ray.cells.length - 1].x, ray.cells[ray.cells.length - 1].y);
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -(now * 0.03);
+        ctx.beginPath();
+        ctx.moveTo(mPos.x + tileSize / 2, mPos.y + tileSize / 2);
+        ctx.lineTo(last.x + tileSize / 2, last.y + tileSize / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    var pulse = Math.sin(now * 0.01) * 3;
+    for (var ai = 0; ai < previewData.affected.length; ai++) {
+      var obj = previewData.affected[ai];
+      var oPos = tileToPx(obj.x, obj.y);
+      var ox = oPos.x + tileSize / 2 + obj.moveDx * (tileSize * 0.34 + pulse);
+      var oy = oPos.y + tileSize / 2 + obj.moveDy * (tileSize * 0.34 + pulse);
+      var arrow = obj.moveDx > 0 ? '▶' : (obj.moveDx < 0 ? '◀' : (obj.moveDy > 0 ? '▼' : '▲'));
+      ctx.fillStyle = obj.action === 'push' ? '#fca5a5' : '#86efac';
+      ctx.font = '900 ' + Math.round(tileSize * 0.28) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(arrow, ox, oy);
+    }
+    ctx.restore();
+  }
+
+  function interpAngle(dirA, dirB, t) {
+    var a = DIR_ANGLES[dirA];
+    var b = DIR_ANGLES[dirB];
+    var diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    var eased = 1 - Math.pow(1 - t, 2);
+    return a + diff * eased;
+  }
+
+  function renderFrame(now) {
+    if (!levelData) {
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+
+    var ts = typeof now === 'number' ? now : performance.now();
+    var pal = getThemePalette();
+
+    var drawState = currentState;
+    var lookDx = 0;
+    var lookDy = 0;
+    var compassAngles = [];
+
+    if (activeAnim) {
+      var elapsed = ts - activeAnim.startTime;
+      if (elapsed >= activeAnim.totalDuration) {
+        finalizeAnimation(activeAnim, ts);
+        drawState = currentState;
+      } else {
+        var progress = elapsed / STEP_MS;
+        var seg = Math.min(activeAnim.segCount - 1, Math.floor(progress));
+        var t = Math.min(1, progress - seg);
+        var fA = activeAnim.frames[seg];
+        var fB = activeAnim.frames[seg + 1];
+
+        if (fB.doorOpen && !fA.doorOpen && !activeAnim.playedDoorSound) {
+          activeAnim.playedDoorSound = true;
+          Sound.playDoorOpen();
+        }
+
+        var bx = fA.bot.x + (fB.bot.x - fA.bot.x) * t;
+        var by = fA.bot.y + (fB.bot.y - fA.bot.y) * t;
+        lookDx = Math.sign(fB.bot.x - fA.bot.x);
+        lookDy = Math.sign(fB.bot.y - fA.bot.y);
+
+        var interpBlocks = [];
+        for (var bi = 0; bi < fA.blocks.length; bi++) {
+          interpBlocks.push({
+            kind: fA.blocks[bi].kind,
+            x: fA.blocks[bi].x + (fB.blocks[bi].x - fA.blocks[bi].x) * t,
+            y: fA.blocks[bi].y + (fB.blocks[bi].y - fA.blocks[bi].y) * t
+          });
+        }
+
+        var ct = Math.min(1, elapsed / COMPASS_MS);
+        for (var ci = 0; ci < activeAnim.startCompasses.length; ci++) {
+          compassAngles.push(
+            interpAngle(activeAnim.startCompasses[ci].dir, activeAnim.targetCompasses[ci].dir, ct)
+          );
+        }
+
+        drawState = {
+          bot: { x: bx, y: by, pol: fA.bot.pol },
+          blocks: interpBlocks,
+          compasses: activeAnim.targetCompasses,
+          doorOpen: fA.doorOpen || fB.doorOpen
+        };
+      }
+    }
+
+    if (compassAngles.length === 0) {
+      for (var cIdx = 0; cIdx < drawState.compasses.length; cIdx++) {
+        compassAngles.push(DIR_ANGLES[drawState.compasses[cIdx].dir]);
+      }
+    }
+
+    var doorOpen = typeof drawState.doorOpen === 'boolean'
+      ? drawState.doorOpen
+      : Engine.isDoorOpen(levelData.grid, currentState);
+
+    var previewData = (hoveredMagnet && !activeAnim && !isWon && !isZapped)
+      ? Engine.getPreviewEffects(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y)
+      : null;
+
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.save();
+
+    if (shakeTime && ts - shakeTime < 350) {
+      var mag = (1 - (ts - shakeTime) / 350) * 6;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
+    roundRectPath(0, 0, cssW, cssH, 12);
+    ctx.fillStyle = pal.boardBg;
+    ctx.fill();
+
+    for (var y = 0; y < levelData.H; y++) {
+      for (var x = 0; x < levelData.W; x++) {
+        var ch = levelData.grid[y][x];
+        var pos = tileToPx(x, y);
+
+        if (ch === '#') {
+          drawWall(pos.x, pos.y, tileSize, pal);
+          continue;
+        }
+
+        ctx.fillStyle = (x + y) % 2 === 0 ? pal.floorA : pal.floorB;
+        ctx.fillRect(pos.x, pos.y, tileSize, tileSize);
+        ctx.strokeStyle = pal.floorGrid;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, tileSize - 1, tileSize - 1);
+
+        ctx.fillStyle = pal.floorBolt;
+        ctx.fillRect(pos.x + 4, pos.y + 4, 2, 2);
+        ctx.fillRect(pos.x + tileSize - 6, pos.y + tileSize - 6, 2, 2);
+
+        if (ch === '=') {
+          drawGlassWall(pos.x, pos.y, tileSize);
+        } else if (ch === 'U') {
+          drawCopperPad(pos.x, pos.y, tileSize, ts);
+        } else if (ch === 'G') {
+          drawGoal(pos.x, pos.y, tileSize, ts);
+        } else if (ch === 'X') {
+          drawHazard(pos.x, pos.y, tileSize, ts, pal);
+        } else if (ch === 'B') {
+          var pressed =
+            (Math.round(drawState.bot.x) === x && Math.round(drawState.bot.y) === y) ||
+            drawState.blocks.some(function (b) {
+              return Math.round(b.x) === x && Math.round(b.y) === y;
+            });
+          drawButtonTile(pos.x, pos.y, tileSize, pressed, pal);
+        } else if (ch === 'D') {
+          drawDoorTile(pos.x, pos.y, tileSize, doorOpen, ts);
+        } else if (ch === 'P') {
+          drawPolarityPad(pos.x, pos.y, tileSize, ts);
+        }
+      }
+    }
+
+    drawPreviewOverlay(ts, previewData);
+
+    for (var kIdx = 0; kIdx < drawState.compasses.length; kIdx++) {
+      var cp = drawState.compasses[kIdx];
+      var kPos = tileToPx(cp.x, cp.y);
+      var pDir = null;
+      if (previewData) {
+        for (var pi = 0; pi < previewData.compassPreviews.length; pi++) {
+          if (previewData.compassPreviews[pi].x === cp.x && previewData.compassPreviews[pi].y === cp.y) {
+            pDir = previewData.compassPreviews[pi].toDir;
+            break;
+          }
+        }
+      }
+      drawCompass(kPos.x, kPos.y, tileSize, compassAngles[kIdx], cp.target, cp.dir === cp.target, pDir);
+    }
+
+    for (var mi = 0; mi < levelData.magnets.length; mi++) {
+      var m = levelData.magnets[mi];
+      var mPos = tileToPx(m.x, m.y);
+      var isHov = hoveredMagnet && hoveredMagnet.x === m.x && hoveredMagnet.y === m.y;
+      var isHint = hintMagnet && hintMagnet.x === m.x && hintMagnet.y === m.y;
+      var flash = noMoveFlash && noMoveFlash.x === m.x && noMoveFlash.y === m.y && (ts - noMoveFlash.start < 280)
+        ? noMoveFlash
+        : null;
+      drawMagnet(mPos.x, mPos.y, tileSize, m.type, isHov, isHint, flash, ts);
+    }
+
+    for (var pri = pulseRings.length - 1; pri >= 0; pri--) {
+      var ring = pulseRings[pri];
+      var age = ts - ring.start;
+      if (age > 450) {
+        pulseRings.splice(pri, 1);
+        continue;
+      }
+      var prog = age / 450;
+      var rp = tileToPx(ring.x, ring.y);
+      ctx.save();
+      ctx.strokeStyle = ring.color;
+      ctx.globalAlpha = 1 - prog;
+      ctx.lineWidth = 4 * (1 - prog) + 1;
+      ctx.beginPath();
+      ctx.arc(rp.x + tileSize / 2, rp.y + tileSize / 2, tileSize * (0.4 + prog * 1.4), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (var bi2 = 0; bi2 < drawState.blocks.length; bi2++) {
+      drawBlock(drawState.blocks[bi2], tileSize);
+    }
+
+    drawBot(drawState.bot.x, drawState.bot.y, drawState.bot.pol, tileSize, ts, lookDx, lookDy);
+
+    for (var pti = particles.length - 1; pti >= 0; pti--) {
+      var pt = particles[pti];
+      var pAge = (ts - pt.start) / 1000;
+      if (pAge * 1000 > pt.life) {
+        particles.splice(pti, 1);
+        continue;
+      }
+      var alpha = 1 - (pAge * 1000) / pt.life;
+      var ppx = pt.x + pt.vx * pAge;
+      var ppy = pt.y + pt.vy * pAge + 0.5 * (pt.gravity || 0) * pAge * pAge;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(ppx - pt.size / 2, ppy - pt.size / 2, pt.size, pt.size);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(renderFrame);
+  }
+
+  function clearActivePointer() {
+    if (activePointer && activePointer.holdTimer) {
+      clearTimeout(activePointer.holdTimer);
+    }
+    activePointer = null;
+  }
+
+  canvas.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (!levelData) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    var tile = pxToTile(e.clientX, e.clientY);
+    if (!tile) return;
+    var ch = levelData.grid[tile.y][tile.x];
+    if (ch !== 'S' && ch !== 'N') return;
+
+    if (e.pointerType === 'mouse') {
+      triggerMagnet(tile.x, tile.y);
+      return;
+    }
+
+    clearActivePointer();
+    var ptrId = e.pointerId;
+    var holdTimer = setTimeout(function () {
+      if (!activePointer || activePointer.id !== ptrId) return;
+      activePointer.touchPreviewActive = true;
+      hoveredMagnet = { x: tile.x, y: tile.y, type: ch };
+      Platform.haptics.preview();
+    }, 220);
+
+    activePointer = {
+      id: ptrId,
+      startTile: tile,
+      holdTimer: holdTimer,
+      touchPreviewActive: false
+    };
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!levelData) return;
+    var tile = pxToTile(e.clientX, e.clientY);
+
+    if (e.pointerType === 'mouse') {
+      if (tile) {
+        var ch = levelData.grid[tile.y][tile.x];
+        if (ch === 'S' || ch === 'N') {
+          hoveredMagnet = { x: tile.x, y: tile.y, type: ch };
+          canvas.style.cursor = 'pointer';
+          return;
+        }
+      }
+      hoveredMagnet = null;
+      canvas.style.cursor = 'default';
+      return;
+    }
+
+    if (activePointer && activePointer.id === e.pointerId) {
+      if (!tile || tile.x !== activePointer.startTile.x || tile.y !== activePointer.startTile.y) {
+        clearActivePointer();
+        hoveredMagnet = null;
+      }
+    }
+  });
+
+  function handlePointerRelease(e) {
+    if (e.pointerType === 'mouse') return;
+    if (!activePointer || activePointer.id !== e.pointerId) return;
+
+    var wasPreview = activePointer.touchPreviewActive;
+    var startTile = activePointer.startTile;
+    clearActivePointer();
+    hoveredMagnet = null;
+
+    if (e.type === 'pointerup' && !wasPreview) {
+      var tile = pxToTile(e.clientX, e.clientY);
+      if (tile && tile.x === startTile.x && tile.y === startTile.y) {
+        triggerMagnet(tile.x, tile.y);
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerup', handlePointerRelease);
+  canvas.addEventListener('pointercancel', handlePointerRelease);
+  canvas.addEventListener('pointerleave', function (e) {
+    if (e.pointerType === 'mouse') {
+      hoveredMagnet = null;
+      canvas.style.cursor = 'default';
+    }
+  });
+
+  undoBtn.addEventListener('click', undoMove);
+  zapUndoBtn.addEventListener('click', undoMove);
+  restartBtn.addEventListener('click', restartLevel);
+  zapRestartBtn.addEventListener('click', restartLevel);
+  hintBtn.addEventListener('click', showHint);
+
+  notebookBtn.addEventListener('click', openNotebookModal);
+  notebookCloseBtn.addEventListener('click', function () {
+    notebookModalEl.classList.add('hidden');
+  });
+  notebookModalEl.addEventListener('click', function (e) {
+    if (e.target === notebookModalEl) notebookModalEl.classList.add('hidden');
+  });
+
+  skinsBtn.addEventListener('click', openSkinsModal);
+  skinsCloseBtn.addEventListener('click', function () {
+    skinsModalEl.classList.add('hidden');
+  });
+  skinsModalEl.addEventListener('click', function (e) {
+    if (e.target === skinsModalEl) skinsModalEl.classList.add('hidden');
+  });
+
+  langBtn.addEventListener('click', function () {
+    lang = lang === 'bg' ? 'en' : 'bg';
+    Platform.storage.set(STORAGE_LANG, lang);
+    updateAllLabels();
+  });
+
+  soundBtn.addEventListener('click', function () {
+    Sound.toggleMuted();
+    updateSoundButton();
+  });
+
+  modalReplayBtn.addEventListener('click', restartLevel);
+  modalNextBtn.addEventListener('click', function () {
+    if (levelIndex === Engine.LEVELS.length - 1) {
+      loadLevel(0);
+    } else {
+      loadLevel(levelIndex + 1);
+    }
+  });
+
+  function handleBackAction() {
+    if (!notebookModalEl.classList.contains('hidden')) {
+      notebookModalEl.classList.add('hidden');
+      return true;
+    }
+    if (!skinsModalEl.classList.contains('hidden')) {
+      skinsModalEl.classList.add('hidden');
+      return true;
+    }
+    if (!winModalEl.classList.contains('hidden')) {
+      winModalEl.classList.add('hidden');
+      return true;
+    }
+    if (history.length > 0 && !activeAnim) {
+      undoMove();
+      return true;
+    }
+    return false;
+  }
+
+  Platform.registerBackHandler(handleBackAction);
+
+  window.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Escape') {
+      if (Platform.handleEscape()) e.preventDefault();
+      return;
+    }
+    var key = e.key.toLowerCase();
+    if (key === 'z' || e.key === 'Backspace') {
+      e.preventDefault();
+      undoMove();
+    } else if (key === 'r') {
+      e.preventDefault();
+      restartLevel();
+    } else if (key === 'h') {
+      e.preventDefault();
+      showHint();
+    } else if (key === 'm') {
+      e.preventDefault();
+      Sound.toggleMuted();
+      updateSoundButton();
+    } else if ((e.key === 'Enter' || e.key === ' ') && !winModalEl.classList.contains('hidden')) {
+      e.preventDefault();
+      modalNextBtn.click();
+    }
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('themechange', function () {});
+
+  updateAllLabels();
+  loadLevel(0);
+  requestAnimationFrame(renderFrame);
+})();

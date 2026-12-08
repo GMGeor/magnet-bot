@@ -1,0 +1,32 @@
+{
+  "name": "magnet-bot",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Magnet-Bot — educational magnet physics puzzle game (Web, PWA & Android)",
+  "scripts": {
+    "test": "node tests/verify.cjs",
+    "lint:syntax": "node --check www/js/i18n.js && node --check www/js/platform.js && node --check www/js/levels.js && node --check www/js/engine.js && node --check www/js/sound.js && node --check www/js/game.js",
+    "dev": "npx --yes serve www",
+    "cap:add-android": "cap add android",
+    "cap:sync": "cap sync android",
+    "cap:open": "cap open android"
+  },
+  "keywords": [
+    "puzzle",
+    "game",
+    "magnets",
+    "physics",
+    "education",
+    "pwa",
+    "capacitor",
+    "android"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/haptics": "^9.0.0"
+  }
+}

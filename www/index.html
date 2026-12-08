@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Магнит-Бот — Умни загадки с магнити</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hud-bar">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">N|S</div>
+        <div>
+          <h1 id="app-title" class="brand-title">Магнит-Бот</h1>
+          <div id="level-label" class="level-subtitle">Ниво 1 / 24 — Привличане!</div>
+        </div>
+      </div>
+
+      <div class="stats-group">
+        <div id="bot-pol-badge" class="bot-pol-badge pol-n">
+          <span id="pole-prefix">Полюс:</span>
+          <span id="bot-pol-text">N (Червен)</span>
+        </div>
+        <div class="stat-pill">
+          <span id="moves-label">Ходове:</span>
+          <strong id="moves-count">0</strong>
+          <span id="par-label" class="muted">· Цел ★3 ≤ 2</span>
+        </div>
+        <div class="stat-pill">
+          ⭐ <span id="total-stars">0</span> / <span id="max-stars">72</span>
+        </div>
+        <button id="notebook-btn" class="icon-btn" type="button">
+          <span id="notebook-btn-text">📖 Бележник</span>
+          <span id="notebook-dot" class="notify-dot hidden" aria-hidden="true"></span>
+        </button>
+        <button id="skins-btn" class="icon-btn" type="button">🤖 Скинове</button>
+        <button id="lang-btn" class="icon-btn" type="button" title="BG / EN">BG</button>
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="Sound">🔊</button>
+      </div>
+    </header>
+
+    <nav id="lab-tabs" class="lab-tabs" aria-label="Лаборатории"></nav>
+
+    <div id="tip-banner" class="tip-banner">
+      <span id="tip-text">Синият магнит (S) привлича Маг-Бот (N). Докосни магнита!</span>
+    </div>
+
+    <section class="board-wrap">
+      <canvas id="game-canvas" aria-label="Игрално поле Магнит-Бот"></canvas>
+
+      <div id="zap-banner" class="zap-banner hidden" role="alert">
+        <span id="zap-text" class="zap-text">⚡ Бзззт! Късо съединение! Опитай друг път.</span>
+        <button id="zap-undo-btn" class="btn btn-undo btn-sm" type="button">↩ Върни ход</button>
+        <button id="zap-restart-btn" class="btn btn-restart btn-sm" type="button">↻ Отначало</button>
+      </div>
+    </section>
+
+    <section class="controls-row">
+      <div class="action-buttons">
+        <button id="undo-btn" class="btn btn-undo" type="button">↩ Назад</button>
+        <button id="restart-btn" class="btn btn-restart" type="button">↻ Отначало</button>
+        <button id="hint-btn" class="btn btn-hint" type="button">💡 Подсказка</button>
+      </div>
+
+      <div id="level-pills" class="level-pills" aria-label="Избор на ниво"></div>
+    </section>
+
+    <footer class="legend-wrap" aria-label="Легенда">
+      <div id="legend-bar" class="legend-bar"></div>
+      <div id="touch-guide" class="touch-guide"></div>
+    </footer>
+  </main>
+
+  <!-- Win Modal -->
+  <div id="win-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div id="modal-stars" class="modal-stars">⭐⭐⭐</div>
+      <h2 id="modal-title" class="modal-title">Браво!</h2>
+      <p id="modal-subtitle" class="modal-subtitle"></p>
+      <div id="skin-toast" class="skin-toast hidden"></div>
+      <div class="modal-actions">
+        <button id="modal-replay-btn" class="btn btn-secondary" type="button">↻ Повтори</button>
+        <button id="modal-next-btn" class="btn btn-primary" type="button">Следващо ниво →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Professor's Lab Notes Modal -->
+  <div id="notebook-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="notebook-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="notebook-title">📖 Бележникът на Професора</h2>
+        <button id="notebook-close-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+      </div>
+      <div id="notebook-intro" class="level-subtitle"></div>
+      <div id="notebook-grid" class="modal-body-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Skins Modal -->
+  <div id="skins-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skins-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="skins-title">🤖 Скинове на Маг-Бот</h2>
+        <button id="skins-close-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+      </div>
+      <div id="skins-intro" class="level-subtitle"></div>
+      <div id="skins-grid" class="modal-body-scroll"></div>
+    </div>
+  </div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
