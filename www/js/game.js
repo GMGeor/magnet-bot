@@ -5,6 +5,7 @@
   var Platform = window.MagnetPlatform;
   var Engine = window.MagnetEngine;
   var Sound = window.MagnetSound;
+  var Editor = window.MagnetEditor;
 
   var STORAGE_STARS = 'magnetbot_stars_v2';
   var STORAGE_STARS_V1 = 'magnetbot_stars_v1';
@@ -71,6 +72,7 @@
   var notebookBtnText = document.getElementById('notebook-btn-text');
   var notebookDotEl = document.getElementById('notebook-dot');
   var skinsBtn = document.getElementById('skins-btn');
+  var editorBtn = document.getElementById('editor-btn');
   var langBtn = document.getElementById('lang-btn');
   var soundBtn = document.getElementById('sound-btn');
 
@@ -81,10 +83,29 @@
   var zapTextEl = document.getElementById('zap-text');
   var zapUndoBtn = document.getElementById('zap-undo-btn');
   var zapRestartBtn = document.getElementById('zap-restart-btn');
+  var editorPanelEl = document.getElementById('editor-panel');
+  var editorNameInput = document.getElementById('editor-name-input');
+  var editorAuthorInput = document.getElementById('editor-author-input');
+  var editorSizeLabelEl = document.getElementById('editor-size-label');
+  var editorSizeGroupEl = document.getElementById('editor-size-group');
+  var editorPaletteEl = document.getElementById('editor-palette');
+  var editorCheckBtn = document.getElementById('editor-check-btn');
+  var editorTestBtn = document.getElementById('editor-test-btn');
+  var editorSaveBtn = document.getElementById('editor-save-btn');
+  var editorShareBtn = document.getElementById('editor-share-btn');
+  var editorMyLevelsBtn = document.getElementById('editor-mylevels-btn');
+  var editorClearBtn = document.getElementById('editor-clear-btn');
+  var editorExitBtn = document.getElementById('editor-exit-btn');
+  var controlsRowEl = document.getElementById('controls-row');
   var undoBtn = document.getElementById('undo-btn');
   var restartBtn = document.getElementById('restart-btn');
   var hintBtn = document.getElementById('hint-btn');
+  var customPlayBarEl = document.getElementById('custom-play-bar');
+  var backToEditorBtn = document.getElementById('back-to-editor-btn');
+  var saveSharedBtn = document.getElementById('save-shared-btn');
+  var backToCampaignBtn = document.getElementById('back-to-campaign-btn');
   var levelPillsEl = document.getElementById('level-pills');
+  var legendWrapEl = document.getElementById('legend-wrap');
   var legendBarEl = document.getElementById('legend-bar');
   var touchGuideEl = document.getElementById('touch-guide');
 
@@ -94,7 +115,25 @@
   var modalSubtitleEl = document.getElementById('modal-subtitle');
   var skinToastEl = document.getElementById('skin-toast');
   var modalReplayBtn = document.getElementById('modal-replay-btn');
+  var modalEditorBtn = document.getElementById('modal-editor-btn');
+  var modalShareBtn = document.getElementById('modal-share-btn');
   var modalNextBtn = document.getElementById('modal-next-btn');
+
+  var mylevelsModalEl = document.getElementById('mylevels-modal');
+  var mylevelsTitleEl = document.getElementById('mylevels-title');
+  var mylevelsCloseBtn = document.getElementById('mylevels-close-btn');
+  var importCodeInput = document.getElementById('import-code-input');
+  var importCodeBtn = document.getElementById('import-code-btn');
+  var mylevelsListEl = document.getElementById('mylevels-list');
+
+  var shareModalEl = document.getElementById('share-modal');
+  var shareTitleEl = document.getElementById('share-title');
+  var shareCloseBtn = document.getElementById('share-close-btn');
+  var shareSubtitleEl = document.getElementById('share-subtitle');
+  var shareUrlInput = document.getElementById('share-url-input');
+  var shareCopyBtn = document.getElementById('share-copy-btn');
+  var shareNativeBtn = document.getElementById('share-native-btn');
+  var shareStatusEl = document.getElementById('share-status');
 
   var notebookModalEl = document.getElementById('notebook-modal');
   var notebookTitleEl = document.getElementById('notebook-title');
@@ -133,6 +172,15 @@
   var winModalTimer = null;
   var tipOverride = null;
   var activePointer = null;
+
+  var appMode = 'campaign';
+  var activeCustomLevel = null;
+  var editorDraft = null;
+  var selectedTool = '#';
+  var editorPainting = false;
+  var editorLastKey = null;
+  var editorHoverTile = null;
+  var activeShareLevel = null;
 
   var tileSize = 60;
   var boardPad = 12;
@@ -347,6 +395,7 @@
     movesLabelEl.textContent = tr('moves');
     notebookBtnText.textContent = tr('notebookBtn');
     skinsBtn.textContent = tr('skinsBtn');
+    if (editorBtn) editorBtn.textContent = tr('editorBtn');
     langBtn.textContent = lang.toUpperCase();
     langBtn.title = tr('langToggleTitle');
 
@@ -362,6 +411,31 @@
     zapRestartBtn.textContent = tr('zapRestart');
 
     modalReplayBtn.textContent = tr('replay');
+    if (modalEditorBtn) modalEditorBtn.textContent = tr('backToEditor');
+    if (modalShareBtn) modalShareBtn.textContent = tr('editorShareBtn');
+    if (backToEditorBtn) backToEditorBtn.textContent = tr('backToEditor');
+    if (saveSharedBtn) saveSharedBtn.textContent = tr('saveToMyLevels');
+    if (backToCampaignBtn) backToCampaignBtn.textContent = tr('backToGame');
+
+    if (editorNameInput) editorNameInput.placeholder = tr('editorNamePlaceholder');
+    if (editorAuthorInput) editorAuthorInput.placeholder = tr('editorAuthorPlaceholder');
+    if (editorSizeLabelEl) editorSizeLabelEl.textContent = tr('editorSizeLabel');
+    if (editorCheckBtn) editorCheckBtn.textContent = tr('editorCheckBtn');
+    if (editorTestBtn) editorTestBtn.textContent = tr('editorTestBtn');
+    if (editorSaveBtn) editorSaveBtn.textContent = tr('editorSaveBtn');
+    if (editorShareBtn) editorShareBtn.textContent = tr('editorShareBtn');
+    if (editorMyLevelsBtn) editorMyLevelsBtn.textContent = tr('editorMyLevelsBtn');
+    if (editorClearBtn) editorClearBtn.textContent = tr('editorClearBtn');
+    if (editorExitBtn) editorExitBtn.textContent = tr('editorExitBtn');
+
+    if (mylevelsTitleEl) mylevelsTitleEl.textContent = tr('myLevelsTitle');
+    if (importCodeInput) importCodeInput.placeholder = tr('myLevelsImportPlaceholder');
+    if (importCodeBtn) importCodeBtn.textContent = tr('myLevelsImportBtn');
+    if (shareTitleEl) shareTitleEl.textContent = tr('shareTitle');
+    if (shareSubtitleEl) shareSubtitleEl.textContent = tr('shareSubtitle');
+    if (shareCopyBtn) shareCopyBtn.textContent = tr('shareCopyBtn');
+    if (shareNativeBtn) shareNativeBtn.textContent = tr('shareNativeBtn');
+
     notebookTitleEl.textContent = tr('notebookTitle');
     notebookIntroEl.textContent = tr('notebookIntro');
     skinsTitleEl.textContent = tr('skinsTitle');
@@ -371,41 +445,119 @@
     renderLabTabs();
     renderLevelPills();
     renderLegend();
+    if (appMode === 'editor') {
+      renderEditorPalette();
+      renderEditorSizePills();
+    }
     updateHUD();
 
     if (levelData && !tipOverride) {
-      setTip(Engine.LEVELS[levelIndex].tip[lang]);
+      if (appMode === 'campaign') {
+        setTip(Engine.LEVELS[levelIndex].tip[lang]);
+      } else if (appMode === 'editor') {
+        setTip(tr('editorBanner'));
+      } else {
+        setCustomPlayDefaultTip();
+      }
+    }
+  }
+
+  function syncModeLayout() {
+    var isCampaign = appMode === 'campaign';
+    var isEditor = appMode === 'editor';
+    var isCustomPlay = !isCampaign && !isEditor;
+
+    labTabsEl.classList.toggle('hidden', !isCampaign);
+    if (editorPanelEl) editorPanelEl.classList.toggle('hidden', !isEditor);
+    if (controlsRowEl) controlsRowEl.classList.toggle('hidden', isEditor);
+    if (legendWrapEl) legendWrapEl.classList.toggle('hidden', isEditor);
+    levelPillsEl.classList.toggle('hidden', !isCampaign);
+    if (customPlayBarEl) customPlayBarEl.classList.toggle('hidden', !isCustomPlay);
+    if (backToEditorBtn) backToEditorBtn.classList.toggle('hidden', appMode !== 'play_editor_test');
+    if (saveSharedBtn) saveSharedBtn.classList.toggle('hidden', appMode !== 'play_shared');
+    if (backToCampaignBtn) backToCampaignBtn.classList.toggle('hidden', isEditor);
+  }
+
+  function setCustomPlayDefaultTip() {
+    if (appMode === 'play_editor_test') {
+      setTip(tr('editorTestBanner'));
+    } else if (activeCustomLevel) {
+      if (activeCustomLevel.par > 0) {
+        setTip(tr('sharedBanner', { par: activeCustomLevel.par }));
+      } else if (activeCustomLevel.author) {
+        setTip(tr('sharedBy', { author: activeCustomLevel.author }));
+      } else {
+        setTip(tr('editorTestBanner'));
+      }
     }
   }
 
   function updateHUD() {
     if (!levelData || !currentState) return;
-    var lvl = Engine.LEVELS[levelIndex];
-    levelLabelEl.textContent = tr('levelSub', {
-      id: lvl.id,
-      total: Engine.LEVELS.length,
-      name: lvl.name[lang]
-    });
-    movesCountEl.textContent = String(moves);
-    parLabelEl.textContent = '· ' + tr('goalPar', { par: lvl.par });
+    if (appMode === 'editor') {
+      levelLabelEl.textContent = tr('editorTitle');
+      movesCountEl.textContent = '0';
+      parLabelEl.textContent = editorDraft && editorDraft.verified
+        ? '· ' + tr('goalPar', { par: editorDraft.par })
+        : '';
+      if (bossBadgeEl) bossBadgeEl.classList.add('hidden');
+      boardWrap.classList.remove('is-boss');
+      botPolBadgeEl.classList.remove('pol-s');
+      botPolBadgeEl.classList.add('pol-n');
+      botPolTextEl.textContent = tr('poleN');
+      notebookDotEl.classList.add('hidden');
+      undoBtn.disabled = true;
+      hintBtn.disabled = true;
+      zapBannerEl.classList.add('hidden');
+      return;
+    }
+
+    if (appMode !== 'campaign' && activeCustomLevel) {
+      var titleName = activeCustomLevel.name || tr('editorDefaultName');
+      var authorSuffix = activeCustomLevel.author
+        ? ' · ' + tr('sharedBy', { author: activeCustomLevel.author })
+        : '';
+      levelLabelEl.textContent = (appMode === 'play_shared'
+        ? tr('sharedTitle', { name: titleName })
+        : titleName) + authorSuffix;
+      movesCountEl.textContent = String(moves);
+      parLabelEl.textContent = activeCustomLevel.par > 0
+        ? '· ' + tr('goalPar', { par: activeCustomLevel.par })
+        : '';
+      if (bossBadgeEl) bossBadgeEl.classList.add('hidden');
+      boardWrap.classList.remove('is-boss');
+    } else {
+      var lvl = Engine.LEVELS[levelIndex];
+      levelLabelEl.textContent = tr('levelSub', {
+        id: lvl.id,
+        total: Engine.LEVELS.length,
+        name: lvl.name[lang]
+      });
+      movesCountEl.textContent = String(moves);
+      parLabelEl.textContent = '· ' + tr('goalPar', { par: lvl.par });
+      if (bossBadgeEl) {
+        bossBadgeEl.textContent = tr('bossBadge');
+        bossBadgeEl.classList.toggle('hidden', !lvl.isBoss);
+      }
+      boardWrap.classList.toggle('is-boss', !!lvl.isBoss);
+      var hasNewNote = lvl.newFeature && !seenNotes[lvl.newFeature];
+      notebookDotEl.classList.toggle('hidden', !hasNewNote);
+    }
+
     totalStarsEl.textContent = String(getTotalStars());
     maxStarsEl.textContent = String(Engine.LEVELS.length * 3);
     if (bossCountEl) bossCountEl.textContent = String(getBeatenBossCount());
     if (maxBossesEl) maxBossesEl.textContent = String(getTotalBossCount());
     if (bossPillEl) bossPillEl.title = tr('bossCounterTitle');
-    if (bossBadgeEl) {
-      bossBadgeEl.textContent = tr('bossBadge');
-      bossBadgeEl.classList.toggle('hidden', !lvl.isBoss);
-    }
-    boardWrap.classList.toggle('is-boss', !!lvl.isBoss);
 
-    var pol = currentState.bot.pol;
+    var pol = currentState.bot ? currentState.bot.pol : 'N';
     botPolBadgeEl.classList.remove('pol-n', 'pol-s');
     botPolBadgeEl.classList.add(pol === 'N' ? 'pol-n' : 'pol-s');
     botPolTextEl.textContent = pol === 'N' ? tr('poleN') : tr('poleS');
 
-    var hasNewNote = lvl.newFeature && !seenNotes[lvl.newFeature];
-    notebookDotEl.classList.toggle('hidden', !hasNewNote);
+    if (appMode !== 'campaign') {
+      notebookDotEl.classList.add('hidden');
+    }
 
     undoBtn.disabled = history.length === 0 || !!activeAnim;
     hintBtn.disabled = isWon || isZapped || !!activeAnim;
@@ -440,6 +592,9 @@
       clearTimeout(winModalTimer);
       winModalTimer = null;
     }
+    appMode = 'campaign';
+    activeCustomLevel = null;
+    syncModeLayout();
     levelIndex = Math.max(0, Math.min(Engine.LEVELS.length - 1, idx));
     var lvl = Engine.LEVELS[levelIndex];
     activeLabId = lvl.labId;
@@ -467,11 +622,16 @@
   }
 
   function restartLevel() {
+    if (appMode === 'editor') return;
+    if (appMode !== 'campaign' && activeCustomLevel) {
+      startCustomPlay(activeCustomLevel, appMode);
+      return;
+    }
     loadLevel(levelIndex);
   }
 
   function undoMove() {
-    if (history.length === 0 || activeAnim) return;
+    if (appMode === 'editor' || history.length === 0 || activeAnim) return;
     if (winModalTimer) {
       clearTimeout(winModalTimer);
       winModalTimer = null;
@@ -483,7 +643,11 @@
     isWon = false;
     hintMagnet = null;
     winModalEl.classList.add('hidden');
-    setTip(Engine.LEVELS[levelIndex].tip[lang]);
+    if (appMode === 'campaign') {
+      setTip(Engine.LEVELS[levelIndex].tip[lang]);
+    } else {
+      setCustomPlayDefaultTip();
+    }
     updateHUD();
   }
 
@@ -659,9 +823,26 @@
   }
 
   function showWinModal(stars, unlockedSkin) {
-    var lvl = Engine.LEVELS[levelIndex];
     modalStarsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
 
+    if (modalEditorBtn) {
+      modalEditorBtn.classList.toggle('hidden', appMode !== 'play_editor_test');
+    }
+    if (modalShareBtn) {
+      modalShareBtn.classList.toggle('hidden', appMode !== 'play_editor_test' && appMode !== 'play_custom');
+    }
+
+    if (appMode !== 'campaign') {
+      var customPar = activeCustomLevel && activeCustomLevel.par > 0 ? activeCustomLevel.par : moves;
+      modalTitleEl.textContent = tr('sharedWinTitle');
+      modalSubtitleEl.textContent = tr('sharedWinSub', { moves: moves, par: customPar });
+      modalNextBtn.textContent = tr('backToGame');
+      skinToastEl.classList.add('hidden');
+      winModalEl.classList.remove('hidden');
+      return;
+    }
+
+    var lvl = Engine.LEVELS[levelIndex];
     if (levelIndex === Engine.LEVELS.length - 1) {
       modalTitleEl.textContent = tr('winGameCompleteTitle');
       modalSubtitleEl.textContent = tr('winGameCompleteSub', {
@@ -811,7 +992,11 @@
     } else if (res.portalUsed && !res.zapped && !res.won) {
       setTip(tr('portalTip'), 'good', true);
     } else if (!res.zapped && !res.won) {
-      setTip(Engine.LEVELS[levelIndex].tip[lang]);
+      if (appMode === 'campaign') {
+        setTip(Engine.LEVELS[levelIndex].tip[lang]);
+      } else {
+        setCustomPlayDefaultTip();
+      }
     }
 
     if (res.zapped) {
@@ -823,6 +1008,19 @@
       setTip(tr('zapTip'), 'warn', true);
     } else if (res.won) {
       isWon = true;
+      if (appMode !== 'campaign') {
+        Sound.playWin();
+        Platform.haptics.win();
+        spawnConfetti(currentState.bot.x, currentState.bot.y);
+        var cPar = activeCustomLevel && activeCustomLevel.par > 0 ? activeCustomLevel.par : moves;
+        var cStars = moves <= cPar ? 3 : (moves <= cPar + 2 ? 2 : 1);
+        winModalTimer = setTimeout(function () {
+          showWinModal(cStars, null);
+        }, 420);
+        updateHUD();
+        return;
+      }
+
       var lvl = Engine.LEVELS[levelIndex];
       if (lvl.isBoss) {
         Sound.playBossWin();
@@ -1860,9 +2058,9 @@
 
       var doorOpen = typeof drawState.doorOpen === 'boolean'
         ? drawState.doorOpen
-        : Engine.isDoorOpen(levelData.grid, currentState);
+        : (currentState.bot ? Engine.isDoorOpen(levelData.grid, currentState) : false);
 
-      var previewData = (hoveredMagnet && !activeAnim && !isWon && !isZapped)
+      var previewData = (appMode !== 'editor' && currentState.bot && hoveredMagnet && !activeAnim && !isWon && !isZapped)
         ? Engine.getPreviewEffects(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y)
         : null;
 
@@ -1910,7 +2108,7 @@
             drawHazard(pos.x, pos.y, tileSize, ts, pal);
           } else if (ch === 'B') {
             var pressed =
-              (Math.round(drawState.bot.x) === x && Math.round(drawState.bot.y) === y) ||
+              (drawState.bot && Math.round(drawState.bot.x) === x && Math.round(drawState.bot.y) === y) ||
               drawState.blocks.some(function (b) {
                 return Math.round(b.x) === x && Math.round(b.y) === y;
               });
@@ -1976,7 +2174,20 @@
         drawBlock(drawState.blocks[bi2], tileSize, blockScales[bi2]);
       }
 
-      drawBot(drawState.bot.x, drawState.bot.y, drawState.bot.pol, tileSize, ts, lookDx, lookDy, botScale);
+      if (drawState.bot) {
+        drawBot(drawState.bot.x, drawState.bot.y, drawState.bot.pol, tileSize, ts, lookDx, lookDy, botScale);
+      }
+
+      if (appMode === 'editor' && editorHoverTile) {
+        var hPos = tileToPx(editorHoverTile.x, editorHoverTile.y);
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        roundRectPath(hPos.x + 2, hPos.y + 2, tileSize - 4, tileSize - 4, 7);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       for (var pti = particles.length - 1; pti >= 0; pti--) {
         var pt = particles[pti];
@@ -2018,6 +2229,345 @@
     activePointer = null;
   }
 
+  function renderEditorSizePills() {
+    if (!editorSizeGroupEl || !editorDraft) return;
+    var curH = editorDraft.rows.length;
+    var curW = curH > 0 ? editorDraft.rows[0].length : 8;
+    editorSizeGroupEl.innerHTML = '';
+    for (var i = 0; i < Editor.SIZE_PRESETS.length; i++) {
+      (function (preset) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'size-pill' + (preset.w === curW && preset.h === curH ? ' active' : '');
+        btn.textContent = preset.w + '×' + preset.h;
+        btn.addEventListener('click', function () {
+          syncDraftMetaFromInputs();
+          editorDraft = Editor.resizeDraft(editorDraft, preset.w, preset.h);
+          applyDraftToBoard();
+          renderEditorSizePills();
+          resizeCanvas();
+          setTip(tr('editorBanner'));
+        });
+        editorSizeGroupEl.appendChild(btn);
+      })(Editor.SIZE_PRESETS[i]);
+    }
+  }
+
+  function renderEditorPalette() {
+    if (!editorPaletteEl) return;
+    editorPaletteEl.innerHTML = '';
+    for (var i = 0; i < Editor.TOOLS.length; i++) {
+      (function (tool) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tool-btn' + (selectedTool === tool.ch ? ' active' : '');
+
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + tool.cls;
+        badge.textContent = tool.badge;
+
+        var lbl = document.createElement('span');
+        lbl.className = 'tool-label';
+        lbl.textContent = tr(tool.key);
+
+        btn.appendChild(badge);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', function () {
+          selectedTool = tool.ch;
+          renderEditorPalette();
+        });
+        editorPaletteEl.appendChild(btn);
+      })(Editor.TOOLS[i]);
+    }
+  }
+
+  function syncDraftMetaFromInputs() {
+    if (!editorDraft) return;
+    if (editorNameInput) editorDraft.name = editorNameInput.value.trim().slice(0, 36);
+    if (editorAuthorInput) editorDraft.author = editorAuthorInput.value.trim().slice(0, 20);
+  }
+
+  function applyDraftToBoard() {
+    if (!editorDraft) return;
+    levelData = Engine.parseLevel(editorDraft);
+    currentState = Engine.cloneState({
+      bot: levelData.startState.bot ? { x: levelData.startState.bot.x, y: levelData.startState.bot.y, pol: levelData.startState.bot.pol } : null,
+      blocks: levelData.startState.blocks,
+      compasses: levelData.startState.compasses
+    });
+    history = [];
+    moves = 0;
+    isZapped = false;
+    isWon = false;
+    activeAnim = null;
+    hoveredMagnet = null;
+    hintMagnet = null;
+    pulseRings = [];
+    particles = [];
+    noMoveFlash = null;
+    updateHUD();
+  }
+
+  function openEditor(customLvl) {
+    if (winModalTimer) {
+      clearTimeout(winModalTimer);
+      winModalTimer = null;
+    }
+    winModalEl.classList.add('hidden');
+    if (customLvl) {
+      editorDraft = Editor.cloneLevel(customLvl);
+    } else if (!editorDraft) {
+      editorDraft = Editor.createBlankDraft(8, 6, tr('editorDefaultName'));
+    }
+    appMode = 'editor';
+    activeCustomLevel = null;
+    syncModeLayout();
+    if (editorNameInput) editorNameInput.value = editorDraft.name || '';
+    if (editorAuthorInput) editorAuthorInput.value = editorDraft.author || '';
+    renderEditorPalette();
+    renderEditorSizePills();
+    applyDraftToBoard();
+    resizeCanvas();
+    setTip(tr('editorBanner'));
+  }
+
+  function exitToCampaign() {
+    if (window.history && window.history.replaceState && window.location.search.indexOf('lvl=') !== -1) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch (e) {}
+    }
+    loadLevel(levelIndex);
+  }
+
+  function startCustomPlay(lvlObj, mode) {
+    if (winModalTimer) {
+      clearTimeout(winModalTimer);
+      winModalTimer = null;
+    }
+    winModalEl.classList.add('hidden');
+    activeCustomLevel = Editor.cloneLevel(lvlObj);
+    appMode = mode || 'play_custom';
+    syncModeLayout();
+
+    levelData = Engine.parseLevel(activeCustomLevel);
+    currentState = Engine.cloneState(levelData.startState);
+    history = [];
+    moves = 0;
+    isZapped = false;
+    isWon = false;
+    activeAnim = null;
+    hoveredMagnet = null;
+    hintMagnet = null;
+    pulseRings = [];
+    particles = [];
+    noMoveFlash = null;
+    activePointer = null;
+
+    setCustomPlayDefaultTip();
+    resizeCanvas();
+    updateHUD();
+  }
+
+  function runEditorCheck() {
+    if (!editorDraft) return;
+    syncDraftMetaFromInputs();
+    var res = Editor.validateAndSolveLevel(editorDraft, 15000);
+    if (res.solvable) {
+      editorDraft.verified = true;
+      editorDraft.par = res.par;
+      Sound.playHint();
+      setTip(tr('editorSolvedOk', { par: res.par }), 'good', true);
+    } else {
+      editorDraft.verified = false;
+      editorDraft.par = 0;
+      Sound.playNoMove();
+      setTip(tr(res.errorKey || 'editorErrUnsolvable'), 'warn', true);
+    }
+    updateHUD();
+  }
+
+  function runEditorTest() {
+    if (!editorDraft) return;
+    syncDraftMetaFromInputs();
+    var struct = Editor.validateStructure(editorDraft);
+    if (!struct.valid) {
+      Sound.playNoMove();
+      setTip(tr(struct.errorKey), 'warn', true);
+      return;
+    }
+    if (!editorDraft.verified) {
+      var res = Editor.validateAndSolveLevel(editorDraft, 12000);
+      if (res.solvable) {
+        editorDraft.verified = true;
+        editorDraft.par = res.par;
+      }
+    }
+    startCustomPlay(editorDraft, 'play_editor_test');
+  }
+
+  function runEditorSave() {
+    if (!editorDraft) return;
+    syncDraftMetaFromInputs();
+    var struct = Editor.validateStructure(editorDraft);
+    if (!struct.valid) {
+      Sound.playNoMove();
+      setTip(tr(struct.errorKey), 'warn', true);
+      return;
+    }
+    if (!editorDraft.verified) {
+      var res = Editor.validateAndSolveLevel(editorDraft, 12000);
+      if (res.solvable) {
+        editorDraft.verified = true;
+        editorDraft.par = res.par;
+      }
+    }
+    if (!editorDraft.name) {
+      editorDraft.name = tr('editorDefaultName');
+      if (editorNameInput) editorNameInput.value = editorDraft.name;
+    }
+    var saved = Editor.saveCustomLevel(Platform.storage, editorDraft);
+    editorDraft = Editor.cloneLevel(saved);
+    Sound.playSkinSelect();
+    setTip(tr('editorSavedToast', { name: saved.name }), 'good', true);
+    updateHUD();
+  }
+
+  function openShareForLevel(lvlObj) {
+    if (!lvlObj) return;
+    if (lvlObj === editorDraft) syncDraftMetaFromInputs();
+    var res = Editor.validateAndSolveLevel(lvlObj, 15000);
+    if (!res.solvable) {
+      Sound.playNoMove();
+      setTip(tr(res.errorKey || 'editorErrUnsolvable'), 'warn', true);
+      return;
+    }
+    lvlObj.verified = true;
+    lvlObj.par = res.par;
+    if (!lvlObj.name) {
+      lvlObj.name = tr('editorDefaultName');
+      if (lvlObj === editorDraft && editorNameInput) editorNameInput.value = lvlObj.name;
+    }
+    activeShareLevel = Editor.cloneLevel(lvlObj);
+
+    var baseUrl = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+      ? (window.location.origin + window.location.pathname)
+      : 'https://gmgeor.github.io/magnet-bot/';
+    var url = Editor.buildShareUrl(activeShareLevel, baseUrl);
+    if (shareUrlInput) shareUrlInput.value = url;
+    if (shareStatusEl) shareStatusEl.textContent = '';
+    if (shareNativeBtn) {
+      shareNativeBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
+    }
+    winModalEl.classList.add('hidden');
+    mylevelsModalEl.classList.add('hidden');
+    shareModalEl.classList.remove('hidden');
+  }
+
+  function openMyLevelsModal() {
+    if (!mylevelsListEl) return;
+    var list = Editor.loadCustomLevels(Platform.storage);
+    mylevelsListEl.innerHTML = '';
+
+    if (list.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'note-fact';
+      empty.textContent = tr('myLevelsEmpty');
+      mylevelsListEl.appendChild(empty);
+    } else {
+      for (var i = 0; i < list.length; i++) {
+        (function (item) {
+          var row = document.createElement('div');
+          row.className = 'mylevel-row';
+
+          var info = document.createElement('div');
+          info.className = 'mylevel-info';
+
+          var title = document.createElement('div');
+          title.className = 'mylevel-title';
+          title.textContent = item.name || tr('editorDefaultName');
+
+          var meta = document.createElement('div');
+          meta.className = 'mylevel-meta';
+          var dim = (item.rows[0] ? item.rows[0].length : 0) + '×' + item.rows.length;
+          var statusTxt = item.verified && item.par > 0
+            ? tr('myLevelsVerified', { par: item.par })
+            : tr('myLevelsDraft');
+          meta.textContent = dim + ' · ' + statusTxt + (item.author ? (' · ' + item.author) : '');
+
+          info.appendChild(title);
+          info.appendChild(meta);
+
+          var btns = document.createElement('div');
+          btns.className = 'mylevel-btns';
+
+          var playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'btn btn-primary btn-sm';
+          playBtn.textContent = tr('myLevelsPlay');
+          playBtn.addEventListener('click', function () {
+            mylevelsModalEl.classList.add('hidden');
+            startCustomPlay(item, 'play_custom');
+          });
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-restart btn-sm';
+          editBtn.textContent = tr('myLevelsEdit');
+          editBtn.addEventListener('click', function () {
+            mylevelsModalEl.classList.add('hidden');
+            openEditor(item);
+          });
+
+          var shareBtn = document.createElement('button');
+          shareBtn.type = 'button';
+          shareBtn.className = 'btn btn-hint btn-sm';
+          shareBtn.textContent = tr('myLevelsShare');
+          shareBtn.addEventListener('click', function () {
+            openShareForLevel(item);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-secondary btn-sm';
+          delBtn.textContent = tr('myLevelsDelete');
+          delBtn.addEventListener('click', function () {
+            Editor.deleteCustomLevel(Platform.storage, item.id);
+            openMyLevelsModal();
+          });
+
+          btns.appendChild(playBtn);
+          btns.appendChild(editBtn);
+          btns.appendChild(shareBtn);
+          btns.appendChild(delBtn);
+
+          row.appendChild(info);
+          row.appendChild(btns);
+          mylevelsListEl.appendChild(row);
+        })(list[i]);
+      }
+    }
+    mylevelsModalEl.classList.remove('hidden');
+  }
+
+  function applyEditorToolAt(tile, isDrag) {
+    if (!editorDraft || !tile) return;
+    var res = Editor.applyToolToDraft(editorDraft, tile.x, tile.y, selectedTool, isDrag);
+    if (!res.changed) return;
+    applyDraftToBoard();
+    Platform.haptics.preview();
+    if (res.rotatedCompass) {
+      for (var ci = 0; ci < editorDraft.compasses.length; ci++) {
+        var cp = editorDraft.compasses[ci];
+        if (cp.x === tile.x && cp.y === tile.y) {
+          Sound.playCompassTick();
+          setTip(tr('editorCompassRotated', { dir: cp.target }), 'good', true);
+          break;
+        }
+      }
+    }
+  }
+
   canvas.addEventListener('contextmenu', function (e) {
     e.preventDefault();
   });
@@ -2028,6 +2578,16 @@
 
     var tile = pxToTile(e.clientX, e.clientY);
     if (!tile) return;
+
+    if (appMode === 'editor') {
+      applyEditorToolAt(tile, false);
+      if (Editor.DRAG_TOOLS[selectedTool]) {
+        editorPainting = true;
+        editorLastKey = tile.x + ',' + tile.y;
+      }
+      return;
+    }
+
     var ch = levelData.grid[tile.y][tile.x];
     if (ch !== 'S' && ch !== 'N') return;
 
@@ -2057,6 +2617,19 @@
     if (!levelData) return;
     var tile = pxToTile(e.clientX, e.clientY);
 
+    if (appMode === 'editor') {
+      editorHoverTile = e.pointerType === 'mouse' ? tile : null;
+      canvas.style.cursor = tile ? 'crosshair' : 'default';
+      if (editorPainting && tile) {
+        var k = tile.x + ',' + tile.y;
+        if (k !== editorLastKey) {
+          editorLastKey = k;
+          applyEditorToolAt(tile, true);
+        }
+      }
+      return;
+    }
+
     if (e.pointerType === 'mouse') {
       if (tile) {
         var ch = levelData.grid[tile.y][tile.x];
@@ -2080,6 +2653,8 @@
   });
 
   function handlePointerRelease(e) {
+    editorPainting = false;
+    editorLastKey = null;
     if (e.pointerType === 'mouse') return;
     if (!activePointer || activePointer.id !== e.pointerId) return;
 
@@ -2088,7 +2663,7 @@
     clearActivePointer();
     hoveredMagnet = null;
 
-    if (e.type === 'pointerup' && !wasPreview) {
+    if (appMode !== 'editor' && e.type === 'pointerup' && !wasPreview) {
       var tile = pxToTile(e.clientX, e.clientY);
       if (tile && tile.x === startTile.x && tile.y === startTile.y) {
         triggerMagnet(tile.x, tile.y);
@@ -2098,9 +2673,14 @@
 
   canvas.addEventListener('pointerup', handlePointerRelease);
   canvas.addEventListener('pointercancel', handlePointerRelease);
+  window.addEventListener('pointerup', function () {
+    editorPainting = false;
+    editorLastKey = null;
+  });
   canvas.addEventListener('pointerleave', function (e) {
     if (e.pointerType === 'mouse') {
       hoveredMagnet = null;
+      editorHoverTile = null;
       canvas.style.cursor = 'default';
     }
   });
@@ -2127,6 +2707,122 @@
     if (e.target === skinsModalEl) skinsModalEl.classList.add('hidden');
   });
 
+  if (editorBtn) {
+    editorBtn.addEventListener('click', function () {
+      if (appMode === 'editor') {
+        exitToCampaign();
+      } else {
+        openEditor(null);
+      }
+    });
+  }
+  if (editorCheckBtn) editorCheckBtn.addEventListener('click', runEditorCheck);
+  if (editorTestBtn) editorTestBtn.addEventListener('click', runEditorTest);
+  if (editorSaveBtn) editorSaveBtn.addEventListener('click', runEditorSave);
+  if (editorShareBtn) {
+    editorShareBtn.addEventListener('click', function () {
+      openShareForLevel(editorDraft);
+    });
+  }
+  if (editorMyLevelsBtn) editorMyLevelsBtn.addEventListener('click', openMyLevelsModal);
+  if (editorClearBtn) {
+    editorClearBtn.addEventListener('click', function () {
+      var curH = editorDraft ? editorDraft.rows.length : 6;
+      var curW = editorDraft && editorDraft.rows[0] ? editorDraft.rows[0].length : 8;
+      editorDraft = Editor.createBlankDraft(curW, curH, tr('editorDefaultName'));
+      openEditor(editorDraft);
+    });
+  }
+  if (editorExitBtn) editorExitBtn.addEventListener('click', exitToCampaign);
+
+  if (backToEditorBtn) {
+    backToEditorBtn.addEventListener('click', function () {
+      openEditor(editorDraft);
+    });
+  }
+  if (saveSharedBtn) {
+    saveSharedBtn.addEventListener('click', function () {
+      if (!activeCustomLevel) return;
+      var saved = Editor.saveCustomLevel(Platform.storage, activeCustomLevel);
+      activeCustomLevel.id = saved.id;
+      Sound.playSkinSelect();
+      setTip(tr('myLevelsSavedFromShare'), 'good', true);
+    });
+  }
+  if (backToCampaignBtn) backToCampaignBtn.addEventListener('click', exitToCampaign);
+
+  if (mylevelsCloseBtn) {
+    mylevelsCloseBtn.addEventListener('click', function () {
+      mylevelsModalEl.classList.add('hidden');
+    });
+  }
+  if (mylevelsModalEl) {
+    mylevelsModalEl.addEventListener('click', function (e) {
+      if (e.target === mylevelsModalEl) mylevelsModalEl.classList.add('hidden');
+    });
+  }
+  if (importCodeBtn) {
+    importCodeBtn.addEventListener('click', function () {
+      if (!importCodeInput) return;
+      var dec = Editor.decodeSharedLevel(importCodeInput.value);
+      if (!dec.ok) {
+        Sound.playNoMove();
+        setTip(tr(dec.errorKey), 'warn', true);
+        return;
+      }
+      var saved = Editor.saveCustomLevel(Platform.storage, dec.level);
+      importCodeInput.value = '';
+      Sound.playSkinSelect();
+      openMyLevelsModal();
+      setTip(tr('editorSavedToast', { name: saved.name || tr('editorDefaultName') }), 'good', true);
+    });
+  }
+
+  if (shareCloseBtn) {
+    shareCloseBtn.addEventListener('click', function () {
+      shareModalEl.classList.add('hidden');
+    });
+  }
+  if (shareModalEl) {
+    shareModalEl.addEventListener('click', function (e) {
+      if (e.target === shareModalEl) shareModalEl.classList.add('hidden');
+    });
+  }
+  if (shareCopyBtn) {
+    shareCopyBtn.addEventListener('click', function () {
+      if (!shareUrlInput) return;
+      var url = shareUrlInput.value;
+      var done = function () {
+        Sound.playHint();
+        if (shareStatusEl) shareStatusEl.textContent = tr('shareCopied');
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(url).then(done).catch(function () {
+          shareUrlInput.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          done();
+        });
+      } else {
+        shareUrlInput.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        done();
+      }
+    });
+  }
+  if (shareNativeBtn) {
+    shareNativeBtn.addEventListener('click', function () {
+      if (typeof navigator.share !== 'function' || !shareUrlInput || !activeShareLevel) return;
+      navigator.share({
+        title: tr('appTitle'),
+        text: tr('shareInviteText', {
+          name: activeShareLevel.name || tr('editorDefaultName'),
+          par: activeShareLevel.par || '?'
+        }),
+        url: shareUrlInput.value
+      }).catch(function () {});
+    });
+  }
+
   langBtn.addEventListener('click', function () {
     lang = lang === 'bg' ? 'en' : 'bg';
     Platform.storage.set(STORAGE_LANG, lang);
@@ -2139,7 +2835,23 @@
   });
 
   modalReplayBtn.addEventListener('click', restartLevel);
+  if (modalEditorBtn) {
+    modalEditorBtn.addEventListener('click', function () {
+      winModalEl.classList.add('hidden');
+      openEditor(editorDraft);
+    });
+  }
+  if (modalShareBtn) {
+    modalShareBtn.addEventListener('click', function () {
+      openShareForLevel(appMode === 'play_editor_test' ? editorDraft : activeCustomLevel);
+    });
+  }
   modalNextBtn.addEventListener('click', function () {
+    if (appMode !== 'campaign') {
+      winModalEl.classList.add('hidden');
+      exitToCampaign();
+      return;
+    }
     if (levelIndex === Engine.LEVELS.length - 1) {
       loadLevel(0);
     } else {
@@ -2148,6 +2860,14 @@
   });
 
   function handleBackAction() {
+    if (shareModalEl && !shareModalEl.classList.contains('hidden')) {
+      shareModalEl.classList.add('hidden');
+      return true;
+    }
+    if (mylevelsModalEl && !mylevelsModalEl.classList.contains('hidden')) {
+      mylevelsModalEl.classList.add('hidden');
+      return true;
+    }
     if (!notebookModalEl.classList.contains('hidden')) {
       notebookModalEl.classList.add('hidden');
       return true;
@@ -2158,6 +2878,14 @@
     }
     if (!winModalEl.classList.contains('hidden')) {
       winModalEl.classList.add('hidden');
+      return true;
+    }
+    if (appMode === 'play_editor_test') {
+      openEditor(editorDraft);
+      return true;
+    }
+    if (appMode === 'editor' || appMode === 'play_custom' || appMode === 'play_shared') {
+      exitToCampaign();
       return true;
     }
     if (history.length > 0 && !activeAnim) {
@@ -2176,6 +2904,14 @@
       return;
     }
     var key = e.key.toLowerCase();
+    if (key === 'm') {
+      e.preventDefault();
+      Sound.toggleMuted();
+      updateSoundButton();
+      return;
+    }
+    if (appMode === 'editor') return;
+
     if (key === 'z' || e.key === 'Backspace') {
       e.preventDefault();
       undoMove();
@@ -2185,10 +2921,6 @@
     } else if (key === 'h') {
       e.preventDefault();
       showHint();
-    } else if (key === 'm') {
-      e.preventDefault();
-      Sound.toggleMuted();
-      updateSoundButton();
     } else if ((e.key === 'Enter' || e.key === ' ') && !winModalEl.classList.contains('hidden')) {
       e.preventDefault();
       modalNextBtn.click();
@@ -2203,5 +2935,15 @@
 
   updateAllLabels();
   loadLevel(0);
+
+  if (Editor && (window.location.search.indexOf('lvl=') !== -1 || window.location.hash.indexOf('lvl=') !== -1)) {
+    var sharedRes = Editor.decodeSharedLevel(window.location.search || window.location.hash);
+    if (sharedRes.ok) {
+      startCustomPlay(sharedRes.level, 'play_shared');
+    } else {
+      setTip(tr('editorErrBadCode'), 'warn', true);
+    }
+  }
+
   requestAnimationFrame(renderFrame);
 })();

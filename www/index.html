@@ -47,6 +47,7 @@
           <span id="notebook-dot" class="notify-dot hidden" aria-hidden="true"></span>
         </button>
         <button id="skins-btn" class="icon-btn" type="button">🤖 Скинове</button>
+        <button id="editor-btn" class="icon-btn" type="button">🛠️ Редактор</button>
         <button id="lang-btn" class="icon-btn" type="button" title="BG / EN">BG</button>
         <button id="sound-btn" class="icon-btn" type="button" aria-label="Sound">🔊</button>
       </div>
@@ -68,17 +69,47 @@
       </div>
     </section>
 
-    <section class="controls-row">
+    <!-- Level Editor Panel -->
+    <section id="editor-panel" class="editor-panel hidden" aria-label="Редактор на нива">
+      <div class="editor-top-row">
+        <input id="editor-name-input" class="editor-input" type="text" maxlength="36" placeholder="Име на нивото (напр. Лабиринтът на Марин)" />
+        <input id="editor-author-input" class="editor-input editor-input-sm" type="text" maxlength="20" placeholder="Твоето име (напр. Марин)" />
+        <div class="editor-size-wrap">
+          <span id="editor-size-label" class="editor-size-label">Размер:</span>
+          <div id="editor-size-group" class="size-pills"></div>
+        </div>
+      </div>
+
+      <div id="editor-palette" class="editor-palette" aria-label="Инструменти"></div>
+
+      <div class="editor-actions">
+        <button id="editor-check-btn" class="btn btn-primary btn-sm" type="button">✅ Провери</button>
+        <button id="editor-test-btn" class="btn btn-restart btn-sm" type="button">▶ Тествай</button>
+        <button id="editor-save-btn" class="btn btn-secondary btn-sm" type="button">💾 Запази</button>
+        <button id="editor-share-btn" class="btn btn-hint btn-sm" type="button">🔗 Сподели</button>
+        <button id="editor-mylevels-btn" class="btn btn-secondary btn-sm" type="button">📂 Моите нива</button>
+        <button id="editor-clear-btn" class="btn btn-secondary btn-sm" type="button">🧹 Ново</button>
+        <button id="editor-exit-btn" class="btn btn-secondary btn-sm" type="button">✕ Към играта</button>
+      </div>
+    </section>
+
+    <section id="controls-row" class="controls-row">
       <div class="action-buttons">
         <button id="undo-btn" class="btn btn-undo" type="button">↩ Назад</button>
         <button id="restart-btn" class="btn btn-restart" type="button">↻ Отначало</button>
         <button id="hint-btn" class="btn btn-hint" type="button">💡 Подсказка</button>
       </div>
 
+      <div id="custom-play-bar" class="custom-play-bar hidden">
+        <button id="back-to-editor-btn" class="btn btn-secondary btn-sm" type="button">✏️ В редактора</button>
+        <button id="save-shared-btn" class="btn btn-restart btn-sm" type="button">💾 Запази в Моите нива</button>
+        <button id="back-to-campaign-btn" class="btn btn-secondary btn-sm" type="button">🏠 Към кампанията</button>
+      </div>
+
       <div id="level-pills" class="level-pills" aria-label="Избор на ниво"></div>
     </section>
 
-    <footer class="legend-wrap" aria-label="Легенда">
+    <footer id="legend-wrap" class="legend-wrap" aria-label="Легенда">
       <div id="legend-bar" class="legend-bar"></div>
       <div id="touch-guide" class="touch-guide"></div>
     </footer>
@@ -93,6 +124,8 @@
       <div id="skin-toast" class="skin-toast hidden"></div>
       <div class="modal-actions">
         <button id="modal-replay-btn" class="btn btn-secondary" type="button">↻ Повтори</button>
+        <button id="modal-editor-btn" class="btn btn-secondary hidden" type="button">✏️ В редактора</button>
+        <button id="modal-share-btn" class="btn btn-hint hidden" type="button">🔗 Сподели</button>
         <button id="modal-next-btn" class="btn btn-primary" type="button">Следващо ниво →</button>
       </div>
     </div>
@@ -122,11 +155,46 @@
     </div>
   </div>
 
+  <!-- My Levels Modal -->
+  <div id="mylevels-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mylevels-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="mylevels-title">📂 Моите нива</h2>
+        <button id="mylevels-close-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+      </div>
+      <div class="mylevels-import">
+        <input id="import-code-input" class="editor-input" type="text" placeholder="Постави споделен линк или код..." />
+        <button id="import-code-btn" class="btn btn-restart btn-sm" type="button">Внеси</button>
+      </div>
+      <div id="mylevels-list" class="mylevels-list"></div>
+    </div>
+  </div>
+
+  <!-- Share Challenge Modal -->
+  <div id="share-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="share-title">🔗 Предизвикай приятел!</h2>
+        <button id="share-close-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+      </div>
+      <p id="share-subtitle" class="modal-subtitle"></p>
+      <div class="share-box">
+        <input id="share-url-input" class="editor-input share-url-input" type="text" readonly />
+        <div class="modal-actions">
+          <button id="share-copy-btn" class="btn btn-primary" type="button">📋 Копирай линка</button>
+          <button id="share-native-btn" class="btn btn-restart hidden" type="button">📤 Изпрати</button>
+        </div>
+        <div id="share-status" class="share-status"></div>
+      </div>
+    </div>
+  </div>
+
   <script src="js/i18n.js"></script>
   <script src="js/platform.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/editor.js"></script>
   <script src="js/game.js"></script>
   <script>
     if (

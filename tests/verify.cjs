@@ -7,6 +7,7 @@ const assert = require('assert');
 const i18n = require('../www/js/i18n.js');
 const levelsMod = require('../www/js/levels.js');
 const engine = require('../www/js/engine.js');
+const editor = require('../www/js/editor.js');
 
 const EXPECTED_PARS = [
   2, 3, 4, 3, 4, 4, 4, 4, 5, 7,
@@ -31,7 +32,7 @@ function testWebAssets() {
   const html = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
   assert.ok(html.includes('apple-touch-icon'), 'index.html missing apple-touch-icon');
   assert.ok(html.includes('sw.js'), 'index.html missing sw.js registration');
-  for (const scriptName of ['js/i18n.js', 'js/platform.js', 'js/levels.js', 'js/engine.js', 'js/sound.js', 'js/game.js']) {
+  for (const scriptName of ['js/i18n.js', 'js/platform.js', 'js/levels.js', 'js/engine.js', 'js/sound.js', 'js/editor.js', 'js/game.js']) {
     assert.ok(html.includes(scriptName), `index.html missing ${scriptName}`);
     assert.ok(fs.existsSync(path.join(wwwDir, scriptName)), `Missing file www/${scriptName}`);
   }
@@ -309,10 +310,131 @@ function testPortalPhysics() {
   console.log('Portal physics & Boss unit tests: OK');
 }
 
+function testEditorAndShare() {
+  // 1. Blank draft & resize presets (7x5, 8x6, 9x6, 10x7)
+  let draft = editor.createBlankDraft(8, 6, 'Тест на Марин');
+  assert.strictEqual(draft.rows.length, 6);
+  assert.strictEqual(draft.rows[0].length, 8);
+  const blankCheck = editor.validateAndSolveLevel(draft, 5000);
+  assert.strictEqual(blankCheck.valid, true);
+  assert.strictEqual(blankCheck.solvable, true);
+  assert.strictEqual(blankCheck.par, 2, 'Blank draft starts solvable in 2 moves');
+
+  for (const preset of editor.SIZE_PRESETS) {
+    const resized = editor.resizeDraft(draft, preset.w, preset.h);
+    assert.strictEqual(resized.rows.length, preset.h);
+    assert.strictEqual(resized.rows[0].length, preset.w);
+    assert.strictEqual(editor.validateStructure(resized).valid, true);
+  }
+
+  // 2. Tool placement rules: single R/G, paired portals 1/2, compass target cycling
+  editor.applyToolToDraft(draft, 2, 2, 'R', false);
+  assert.strictEqual(draft.rows.join('').split('R').length - 1, 1, 'Only 1 R allowed');
+  editor.applyToolToDraft(draft, 4, 3, 'G', false);
+  assert.strictEqual(draft.rows.join('').split('G').length - 1, 1, 'Only 1 G allowed');
+
+  editor.applyToolToDraft(draft, 2, 1, '1', false);
+  editor.applyToolToDraft(draft, 5, 1, '1', false);
+  editor.applyToolToDraft(draft, 5, 3, '1', false);
+  assert.strictEqual(draft.rows.join('').split('1').length - 1, 2, 'Portal 1 keeps at most 2 ends');
+  assert.strictEqual(draft.rows[1].charAt(2), '.', 'Oldest portal 1 end replaced when placing a 3rd');
+
+  editor.applyToolToDraft(draft, 3, 2, 'K', false);
+  assert.strictEqual(draft.compasses.length, 1);
+  assert.strictEqual(draft.compasses[0].target, 'N');
+  const rotRes = editor.applyToolToDraft(draft, 3, 2, 'K', false);
+  assert.strictEqual(rotRes.rotatedCompass, true);
+  assert.strictEqual(draft.compasses[0].target, 'E');
+
+  // 3. Validation checks for missing R, missing G, missing magnet, unpaired portal, unsolvable
+  const noBot = editor.cloneLevel(draft);
+  noBot.rows = noBot.rows.map(r => r.replace('R', '.'));
+  assert.strictEqual(editor.validateAndSolveLevel(noBot, 2000).errorKey, 'editorErrNoBot');
+
+  const noGoal = editor.cloneLevel(draft);
+  noGoal.rows = noGoal.rows.map(r => r.replace('G', '.'));
+  assert.strictEqual(editor.validateAndSolveLevel(noGoal, 2000).errorKey, 'editorErrNoGoal');
+
+  const noMagnet = editor.cloneLevel(draft);
+  noMagnet.rows = noMagnet.rows.map(r => r.replace(/[SN]/g, '.'));
+  assert.strictEqual(editor.validateAndSolveLevel(noMagnet, 2000).errorKey, 'editorErrNoMagnet');
+
+  const unpairedPortal = editor.cloneLevel(draft);
+  unpairedPortal.rows[3] = unpairedPortal.rows[3].slice(0, 5) + '.' + unpairedPortal.rows[3].slice(6);
+  assert.strictEqual(editor.validateAndSolveLevel(unpairedPortal, 2000).errorKey, 'editorErrPortal1');
+
+  const unsolvable = {
+    name: 'Blocked',
+    author: 'Марин',
+    rows: [
+      '#######',
+      '#R.#.G#',
+      '#..#..#',
+      '#..#.S#',
+      '#######'
+    ],
+    compasses: []
+  };
+  const unsolvRes = editor.validateAndSolveLevel(unsolvable, 5000);
+  assert.strictEqual(unsolvRes.valid, true);
+  assert.strictEqual(unsolvRes.solvable, false);
+  assert.strictEqual(unsolvRes.errorKey, 'editorErrUnsolvable');
+
+  // 4. Custom portal level solver + Cyrillic URL share round-trip + bad code rejection
+  const customPortal = {
+    name: 'Порталът на Марин',
+    author: 'Марин',
+    rows: [
+      '###S####',
+      '#R1S#1.#',
+      '#...#..#',
+      '#..K#G.N',
+      '######S#'
+    ],
+    compasses: [{ x: 3, y: 3, dir: 'W', target: 'W' }],
+    par: 0
+  };
+  const solvedCustom = editor.validateAndSolveLevel(customPortal, 10000);
+  assert.strictEqual(solvedCustom.solvable, true, 'Custom portal level must solve');
+  customPortal.par = solvedCustom.par;
+
+  const shareUrl = editor.buildShareUrl(customPortal, 'https://gmgeor.github.io/magnet-bot/');
+  assert.ok(shareUrl.startsWith('https://gmgeor.github.io/magnet-bot/?lvl='), 'Share URL format');
+  const decoded = editor.decodeSharedLevel(shareUrl);
+  assert.strictEqual(decoded.ok, true, 'Share URL must decode cleanly');
+  assert.strictEqual(decoded.level.name, 'Порталът на Марин');
+  assert.strictEqual(decoded.level.author, 'Марин');
+  assert.deepStrictEqual(decoded.level.rows, customPortal.rows);
+  assert.deepStrictEqual(decoded.level.compasses, customPortal.compasses);
+  assert.strictEqual(decoded.level.par, customPortal.par);
+
+  assert.strictEqual(editor.decodeSharedLevel('not-a-valid-code!!!').ok, false);
+  assert.strictEqual(editor.decodeSharedLevel('https://example.com/?lvl=abc').ok, false);
+
+  // 5. Mock storage save/update/delete round-trip
+  const mem = {};
+  const mockStorage = {
+    get: (k, fb) => (Object.prototype.hasOwnProperty.call(mem, k) ? JSON.parse(mem[k]) : fb),
+    set: (k, v) => { mem[k] = JSON.stringify(v); }
+  };
+  const saved1 = editor.saveCustomLevel(mockStorage, customPortal);
+  assert.ok(saved1.id, 'Saved level gets generated ID');
+  assert.strictEqual(editor.loadCustomLevels(mockStorage).length, 1);
+  saved1.name = 'Обновено име';
+  editor.saveCustomLevel(mockStorage, saved1);
+  assert.strictEqual(editor.loadCustomLevels(mockStorage).length, 1, 'Updating existing level keeps count 1');
+  assert.strictEqual(editor.loadCustomLevels(mockStorage)[0].name, 'Обновено име');
+  editor.deleteCustomLevel(mockStorage, saved1.id);
+  assert.strictEqual(editor.loadCustomLevels(mockStorage).length, 0);
+
+  console.log('Level Editor, Solver & Share Link unit tests: OK');
+}
+
 testWebAssets();
 testI18nIntegrity();
 testAllLevels();
 testV2Physics();
 testPortalPhysics();
+testEditorAndShare();
 testRenderResilience();
-console.log('ALL 32 LEVELS, PORTAL PHYSICS AND RESILIENCE TESTS PASSED');
+console.log('ALL 32 LEVELS, PORTAL PHYSICS, EDITOR AND RESILIENCE TESTS PASSED');
