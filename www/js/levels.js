@@ -27,41 +27,128 @@
   var SKINS = [
     {
       id: 'classic',
+      icon: '🤖',
       reqStars: 0,
       name: { bg: 'Класически Бот', en: 'Classic Bot' },
-      desc: { bg: 'Надеждният лабораторен робот', en: 'Reliable lab explorer' }
+      desc: {
+        bg: 'Надеждният лабораторен робот със синьо-сребърна искра',
+        en: 'Reliable lab explorer with sky-blue sparks'
+      }
+    },
+    {
+      id: 'santa',
+      icon: '🎅',
+      reqStars: 0,
+      holiday: true,
+      name: { bg: 'Дядо Коледа', en: 'Santa-Bot' },
+      desc: {
+        bg: 'Коледна шапка, пухкава брада и падаща снежна следа ❄️',
+        en: 'Festive hat, fluffy beard & falling snowflake trail ❄️'
+      }
+    },
+    {
+      id: 'gift',
+      icon: '🎁',
+      reqStars: 0,
+      holiday: true,
+      name: { bg: 'Коледен Подарък', en: 'Holiday Gift' },
+      desc: {
+        bg: 'Празнична панделка с панделкова следа от златни звездички ✨',
+        en: 'Wrapped gift bow with festive golden star sparkles ✨'
+      }
+    },
+    {
+      id: 'cat',
+      icon: '🐱',
+      reqStars: 6,
+      name: { bg: 'Магнит-Котка', en: 'Magnet-Cat' },
+      desc: {
+        bg: 'Котешки ушички, мустаци, опашка и следа от лапички 🐾',
+        en: 'Cat ears, whiskers, swishing tail & paw print trail 🐾'
+      }
     },
     {
       id: 'astro',
+      icon: '🧑‍🚀',
       reqStars: 15,
       name: { bg: 'Космо-Бот', en: 'Astro-Bot' },
-      desc: { bg: 'Космически шлем и звезден визьор', en: 'Space helmet & star visor' }
+      desc: {
+        bg: 'Космически шлем и звездна орбитална следа 🌠',
+        en: 'Space helmet & floating stardust trail 🌠'
+      }
+    },
+    {
+      id: 'spider',
+      icon: '🕷️',
+      reqStars: 21,
+      name: { bg: 'Паяк-Герой', en: 'Web-Hero' },
+      desc: {
+        bg: 'Паяжинна маска, бели очи и следа от паяжинки 🕸️',
+        en: 'Hero web mask, sleek white eyes & silk web trail 🕸️'
+      }
     },
     {
       id: 'knight',
+      icon: '🛡️',
       reqStars: 0,
       reqBosses: 1,
       name: { bg: 'Рицар на Лабораторията', en: 'Lab Knight' },
-      desc: { bg: 'Метален шлем и бойна искряща следа (победи 1 Бос)', en: 'Steel visor helmet & heroic sparks (beat 1 Boss)' }
+      desc: {
+        bg: 'Метален шлем и бойна искряща следа (победи 1 Бос)',
+        en: 'Steel visor helmet & heroic sparks (beat 1 Boss)'
+      }
+    },
+    {
+      id: 'pixel',
+      icon: '🟩',
+      reqStars: 30,
+      name: { bg: 'Пиксел-Куб', en: 'Pixel-Cube' },
+      desc: {
+        bg: 'Блокче с трева и диаманти, оставящо пикселна следа 🟩',
+        en: 'Voxel grass & diamond cube with pixel-block trail 🟩'
+      }
     },
     {
       id: 'ninja',
+      icon: '🥷',
       reqStars: 36,
       name: { bg: 'Магнит-Нинджа', en: 'Magnet-Ninja' },
-      desc: { bg: 'Бърза лента и остри очи', en: 'Stealth headband & sharp eyes' }
+      desc: {
+        bg: 'Бърза лента, остри очи и шурикен искри 🥷',
+        en: 'Stealth headband, sharp eyes & shuriken sparks 🥷'
+      }
+    },
+    {
+      id: 'brick',
+      icon: '🧱',
+      reqStars: 0,
+      reqBosses: 2,
+      name: { bg: 'Блок-Човече', en: 'Brick-Bot' },
+      desc: {
+        bg: 'Усмихнато жълто блокче с цветни тухлички (победи 2 Боса)',
+        en: 'Smiling block hero with colorful brick trail (beat 2 Bosses)'
+      }
     },
     {
       id: 'golden',
+      icon: '👑',
       reqStars: 54,
       name: { bg: 'Златен Професор', en: 'Golden Professor' },
-      desc: { bg: 'Кралска корона на майсторите', en: 'Golden crown of lab masters' }
+      desc: {
+        bg: 'Кралска корона и златна звездна следа 👑',
+        en: 'Royal crown & shimmering golden stars 👑'
+      }
     },
     {
       id: 'dragon',
+      icon: '🐉',
       reqStars: 0,
       reqBosses: 4,
       name: { bg: 'Магнит-Дракон', en: 'Magnet-Dragon' },
-      desc: { bg: 'Рога, крилца и огнена следа (победи всички 4 Боса!)', en: 'Horns, wings & flame trail (beat all 4 Bosses!)' }
+      desc: {
+        bg: 'Рога, крилца и огнена следа (победи всички 4 Боса!)',
+        en: 'Horns, wings & rising flame trail (beat all 4 Bosses!)'
+      }
     }
   ];
 

@@ -59,7 +59,7 @@ function testI18nIntegrity() {
 
 function testAllLevels() {
   assert.strictEqual(levelsMod.LABS.length, 4, 'Expected 4 labs');
-  assert.strictEqual(levelsMod.SKINS.length, 6, 'Expected 6 skins');
+  assert.strictEqual(levelsMod.SKINS.length, 12, 'Expected 12 skins');
   assert.strictEqual(engine.LEVELS.length, 32, 'Expected exactly 32 levels');
 
   const bossIds = engine.LEVELS.filter(l => l.isBoss).map(l => l.id);
@@ -430,9 +430,48 @@ function testEditorAndShare() {
   console.log('Level Editor, Solver & Share Link unit tests: OK');
 }
 
+function testSkinsCatalog() {
+  const expectedIds = [
+    'classic', 'santa', 'gift', 'cat', 'astro', 'spider',
+    'knight', 'pixel', 'ninja', 'brick', 'golden', 'dragon'
+  ];
+  assert.strictEqual(levelsMod.SKINS.length, expectedIds.length, 'Expected 12 skins in catalog');
+  const actualIds = levelsMod.SKINS.map(s => s.id);
+  assert.deepStrictEqual(actualIds, expectedIds, 'Skin IDs must match expected catalog order');
+
+  for (const skin of levelsMod.SKINS) {
+    assert.ok(skin.icon && typeof skin.icon === 'string', `Skin ${skin.id} missing icon`);
+    assert.ok(skin.name && skin.name.bg && skin.name.en, `Skin ${skin.id} missing bilingual name`);
+    assert.ok(skin.desc && skin.desc.bg && skin.desc.en, `Skin ${skin.id} missing bilingual desc`);
+  }
+
+  for (const hId of ['santa', 'gift']) {
+    const hSkin = levelsMod.SKINS.find(s => s.id === hId);
+    assert.strictEqual(hSkin.holiday, true, `Skin ${hId} must be marked holiday: true`);
+    assert.strictEqual(hSkin.reqStars, 0, `Holiday skin ${hId} must be unlocked at 0 stars`);
+  }
+
+  assert.ok(i18n.STRINGS.bg.skinHolidayBadge && i18n.STRINGS.en.skinHolidayBadge, 'Missing skinHolidayBadge translations');
+
+  const wwwDir = path.join(__dirname, '..', 'www');
+  const gameJs = fs.readFileSync(path.join(wwwDir, 'js', 'game.js'), 'utf8');
+  assert.ok(gameJs.includes('var SKIN_TRAILS ='), 'game.js must define SKIN_TRAILS');
+  assert.ok(gameJs.includes('function drawBotOnCtx('), 'game.js must define drawBotOnCtx');
+  assert.ok(gameJs.includes('function spawnSkinTrail('), 'game.js must define spawnSkinTrail');
+  for (const id of expectedIds) {
+    assert.ok(gameJs.includes(`${id}:`), `SKIN_TRAILS missing ${id}`);
+  }
+  for (const newId of ['santa', 'gift', 'cat', 'spider', 'pixel', 'brick']) {
+    assert.ok(gameJs.includes(`sid === '${newId}'`), `drawBotOnCtx missing custom art branch for ${newId}`);
+  }
+
+  console.log('Skins catalog, previews & trails checks: OK');
+}
+
 testWebAssets();
 testI18nIntegrity();
 testAllLevels();
+testSkinsCatalog();
 testV2Physics();
 testPortalPhysics();
 testEditorAndShare();
