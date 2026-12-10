@@ -35,6 +35,12 @@
       compassAlignedTip: '🧭 Компасът щракна в зелената зона!',
       portalTip: '🌀 Телепорт! Премина през магнитния портал със същата инерция.',
       portalBlockedTip: '🛑 Порталът е запушен от друг обект — спря точно навреме!',
+      bumperTip: '⟋ Рикошет! Диагоналният отбивач зави посоката на 90°!',
+      acFlippedTip: '⚡ AC магнитът обърна полюса си след импулса!',
+      iceBrokenTip: '❄️ Тряс! Крио-ледът се натроши и вече е проходим!',
+      crystalCollectedTip: '💎 Енергиен кристал взет!',
+      allCrystalsTip: '✨ Всички кристали са събрани — финалният портал (⭐) се отключи!',
+      crystalsLeftTip: '🔒 Порталът е заключен — събери още {n} кристал(а) 💎!',
       touchHint: '👆 Докосни магнит за импулс · Задръж пръст за преглед на полето',
       desktopHint: '🖱️ Посочи магнит за преглед · Кликни за импулс',
       legendS: 'Син (привлича N / отблъсква S)',
@@ -47,6 +53,10 @@
       legendGraphite: 'Графит (винаги се отблъсква)',
       legendMagS: 'Постоянен S-куб',
       legendPortal: 'Портал (телепорт с инерция)',
+      legendBumper: 'Отбивач (завива на 90°)',
+      legendAC: 'AC Магнит (сменя S ⇄ N)',
+      legendIce: 'Крио-лед (чупи се при удар)',
+      legendCrystal: 'Кристал (отключва целта)',
       bossBadge: '🏆 БОС-НИВО',
       bossCounterTitle: 'Победени Бос-нива',
       bossWinTitle: '🏆 Бос-нивото е победено!',
@@ -57,7 +67,7 @@
       winOkTitle: 'Успя!',
       winOkSub: 'Използва {moves} хода. Можеш ли да измислиш по-кратък път ({par} хода)?',
       winGameCompleteTitle: '🏆 Шампион на всички лаборатории!',
-      winGameCompleteSub: 'Премина и Мега-Боса за {moves} хода! Общо звезди: {stars} / {maxStars} ⭐',
+      winGameCompleteSub: 'Премина всички 6 лаборатории и Ултра-Боса за {moves} хода! Общо звезди: {stars} / {maxStars} ⭐',
       skinUnlockedToast: '🎉 Отключен нов скин: {skin}!',
       replay: '↻ Повтори',
       nextLevel: 'Следващо ниво →',
@@ -92,10 +102,12 @@
       editorClearBtn: '🧹 Ново',
       editorExitBtn: '✕ Към играта',
       editorCompassRotated: '🧭 Целта на компаса е завъртяна на {dir}!',
+      editorBumperRotated: '⟋ Отбивачът е завъртян на {dir}!',
+      editorACToggled: '⚡ Началният полюс на AC магнита е {pole}!',
       editorSolvedOk: '✅ Супер! Нивото е решимо — най-добър резултат: {par} хода!',
       editorErrNoBot: '⚠️ Трябва да сложиш Маг-Бот (🤖) на полето!',
       editorErrNoGoal: '⚠️ Трябва да сложиш Цел (⭐) на полето!',
-      editorErrNoMagnet: '⚠️ Сложи поне 1 син (S) или червен (N) магнит!',
+      editorErrNoMagnet: '⚠️ Сложи поне 1 син (S), червен (N) или AC (⚡) магнит!',
       editorErrPortal1: '⚠️ Синият портал (🌀) трябва да има точно 2 края!',
       editorErrPortal2: '⚠️ Лилавият портал (🟣) трябва да има точно 2 края!',
       editorErrUnsolvable: '🤔 Все още не може да се реши — добави магнит или премести стена!',
@@ -121,6 +133,10 @@
       toolMagS: 'S-куб',
       toolPortal1: 'Портал 1',
       toolPortal2: 'Портал 2',
+      toolBumper: 'Отбивач / \\',
+      toolAC: 'AC Магнит',
+      toolIce: 'Крио-лед',
+      toolCrystal: 'Кристал',
       myLevelsTitle: '📂 Моите нива',
       myLevelsEmpty: 'Все още нямаш запазени нива. Създай свое в Редактора!',
       myLevelsVerified: '✅ Решимо · Цел {par} хода',
@@ -177,6 +193,12 @@
       compassAlignedTip: '🧭 Compass snapped into the green target!',
       portalTip: '🌀 Warped! Slid through the magnetic portal keeping momentum.',
       portalBlockedTip: '🛑 Exit portal is occupied — stopped safely on top!',
+      bumperTip: '⟋ Ricochet! The diagonal bumper deflected motion by 90°!',
+      acFlippedTip: '⚡ The AC Electromagnet flipped its polarity after the pulse!',
+      iceBrokenTip: '❄️ Crack! Cryo-Ice shattered and cleared the path!',
+      crystalCollectedTip: '💎 Energy Crystal collected!',
+      allCrystalsTip: '✨ All crystals collected — the Goal portal (⭐) unlocked!',
+      crystalsLeftTip: '🔒 Portal locked — collect {n} more crystal(s) 💎 first!',
       touchHint: '👆 Tap magnet to pulse · Hold finger to preview field',
       desktopHint: '🖱️ Hover magnet to preview · Click to pulse',
       legendS: 'Blue (pulls N / pushes S)',
@@ -189,6 +211,10 @@
       legendGraphite: 'Graphite (always pushed)',
       legendMagS: 'Permanent S-Block',
       legendPortal: 'Portal (warp with momentum)',
+      legendBumper: 'Bumper (90° turn)',
+      legendAC: 'AC Magnet (flips S ⇄ N)',
+      legendIce: 'Cryo-Ice (shatters on hit)',
+      legendCrystal: 'Crystal (unlocks goal)',
       bossBadge: '🏆 BOSS LEVEL',
       bossCounterTitle: 'Boss Levels Cleared',
       bossWinTitle: '🏆 Boss Defeated!',
@@ -199,7 +225,7 @@
       winOkTitle: 'Level Clear!',
       winOkSub: 'Took {moves} moves. Can you find a shorter path ({par} moves)?',
       winGameCompleteTitle: '🏆 Master of All Labs!',
-      winGameCompleteSub: 'You defeated the Mega-Boss in {moves} moves! Total stars: {stars} / {maxStars} ⭐',
+      winGameCompleteSub: 'You conquered all 6 Labs and the Ultra-Boss in {moves} moves! Total stars: {stars} / {maxStars} ⭐',
       skinUnlockedToast: '🎉 New skin unlocked: {skin}!',
       replay: '↻ Replay',
       nextLevel: 'Next Level →',
@@ -234,10 +260,12 @@
       editorClearBtn: '🧹 New',
       editorExitBtn: '✕ Back to Game',
       editorCompassRotated: '🧭 Compass target rotated to {dir}!',
+      editorBumperRotated: '⟋ Bumper angled to {dir}!',
+      editorACToggled: '⚡ AC Magnet initial pole set to {pole}!',
       editorSolvedOk: '✅ Awesome! Level is solvable — optimal moves: {par}!',
       editorErrNoBot: '⚠️ Place Magnet-Bot (🤖) on the board!',
       editorErrNoGoal: '⚠️ Place the Goal (⭐) on the board!',
-      editorErrNoMagnet: '⚠️ Place at least 1 Blue (S) or Red (N) magnet!',
+      editorErrNoMagnet: '⚠️ Place at least 1 Blue (S), Red (N), or AC (⚡) magnet!',
       editorErrPortal1: '⚠️ Cyan Portal (🌀) must have exactly 2 ends!',
       editorErrPortal2: '⚠️ Magenta Portal (🟣) must have exactly 2 ends!',
       editorErrUnsolvable: '🤔 Not solvable yet — add a magnet or move a wall!',
@@ -263,6 +291,10 @@
       toolMagS: 'S-Block',
       toolPortal1: 'Portal 1',
       toolPortal2: 'Portal 2',
+      toolBumper: 'Bumper / \\',
+      toolAC: 'AC Magnet',
+      toolIce: 'Cryo-Ice',
+      toolCrystal: 'Crystal',
       myLevelsTitle: '📂 My Levels',
       myLevelsEmpty: 'No saved levels yet. Build your own in the Editor!',
       myLevelsVerified: '✅ Solvable · Par {par}',
@@ -333,7 +365,7 @@
     },
     {
       id: 'glass',
-      badge: '🧊',
+      badge: '🪟',
       color: '#06b6d4',
       title: { bg: 'Стъклена стена', en: 'Glass Wall' },
       fact: {
@@ -413,6 +445,62 @@
       rule: {
         bg: 'Запазваш скоростта и посоката след излизане. Ако изходният портал е зает от куб, входът се запушва!',
         en: 'Momentum continues after exiting. If a crate sits on the exit portal, the portal gets plugged!'
+      }
+    },
+    {
+      id: 'bumper',
+      badge: '⟋',
+      color: '#38bdf8',
+      title: { bg: 'Диагонални отбивачи (/ и \\)', en: 'Diagonal Bumpers (/ & \\)' },
+      fact: {
+        bg: 'Гладката наклонена повърхност действа като огледало за движението и променя посоката под прав ъгъл (90°).',
+        en: 'An angled deflector acts like a mirror for motion, bouncing sliding objects at a crisp 90-degree angle.'
+      },
+      rule: {
+        bg: 'Магнитните лъчи минават свободно през отбивача, а Маг-Бот и кубовете рикошират на 90°!',
+        en: 'Magnetic rays pass through bumpers, while Magnet-Bot and crates ricochet 90°!'
+      }
+    },
+    {
+      id: 'ac_magnet',
+      badge: '⚡',
+      color: '#f59e0b',
+      title: { bg: 'Променливи магнити (AC)', en: 'AC Electromagnets' },
+      fact: {
+        bg: 'Електромагнит с променлив ток (AC) непрекъснато разменя северния (N) и южния (S) си полюс.',
+        en: 'An alternating-current (AC) electromagnet swaps its North (N) and South (S) poles back and forth.'
+      },
+      rule: {
+        bg: 'Всеки успешен импулс на AC магнита ⚡ превключва полюса му между Син (S) и Червен (N)!',
+        en: 'Every successful pulse from an AC magnet ⚡ flips its pole between Blue (S) and Red (N)!'
+      }
+    },
+    {
+      id: 'cryo_ice',
+      badge: '❄️',
+      color: '#7dd3fc',
+      title: { bg: 'Крио-леден щит (❄️)', en: 'Cryo-Ice Barrier (❄️)' },
+      fact: {
+        bg: 'Водата и ледът са прозрачни за магнитното поле, но замръзналата стена спира механичен удар веднъж.',
+        en: 'Ice lets magnetic forces shine right through, yet a frozen block absorbs one physical collision before shattering.'
+      },
+      rule: {
+        bg: 'Магнитният лъч минава през леда. Първият удар на Маг-Бот или куб го строшава и отваря пътя!',
+        en: 'Rays pass through Cryo-Ice. Hitting it once with Magnet-Bot or a crate shatters it open!'
+      }
+    },
+    {
+      id: 'crystal',
+      badge: '💎',
+      color: '#22d3ee',
+      title: { bg: 'Енергийни кристали (💎)', en: 'Energy Crystals (💎)' },
+      fact: {
+        bg: 'Кристалите събират фокусирана магнитна енергия, нужна за захранване на изходния портал.',
+        en: 'Power crystals store the magnetic charge required to unlock the exit portal.'
+      },
+      rule: {
+        bg: 'Кубовете минават през кристалите, а Маг-Бот ги събира. Вземи всички, за да отключиш ⭐!',
+        en: 'Crates slide past crystals, while Magnet-Bot collects them. Grab every crystal to unlock ⭐!'
       }
     }
   ];

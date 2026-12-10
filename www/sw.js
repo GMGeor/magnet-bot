@@ -1,4 +1,4 @@
-var CACHE_NAME = 'magnet-bot-v2.4.0';
+var CACHE_NAME = 'magnet-bot-v2.5.0';
 var ASSETS = [
   './',
   './index.html',

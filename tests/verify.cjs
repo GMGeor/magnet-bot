@@ -11,9 +11,11 @@ const editor = require('../www/js/editor.js');
 
 const EXPECTED_PARS = [
   2, 3, 4, 3, 4, 4, 4, 4, 5, 7,
-  3, 4, 3, 4, 3, 4, 6,
-  3, 4, 3, 4, 4, 4, 6,
-  3, 4, 4, 5, 5, 5, 6, 8
+  3, 4, 3, 4, 3, 4, 5, 6, 6, 8,
+  3, 4, 3, 4, 4, 4, 6, 6, 8, 9,
+  3, 4, 4, 5, 5, 5, 6, 6, 7, 8,
+  3, 4, 4, 4, 5, 5, 6, 7, 7, 8,
+  3, 4, 4, 5, 5, 6, 7, 8, 8, 10
 ];
 
 function testWebAssets() {
@@ -48,7 +50,7 @@ function testI18nIntegrity() {
   for (const k of enKeys) {
     assert.ok(i18n.STRINGS.bg[k] !== undefined, `Missing BG key: ${k}`);
   }
-  assert.strictEqual(i18n.NOTEBOOK_ENTRIES.length, 9, 'Expected 9 notebook entries');
+  assert.strictEqual(i18n.NOTEBOOK_ENTRIES.length, 13, 'Expected 13 notebook entries');
   for (const entry of i18n.NOTEBOOK_ENTRIES) {
     assert.ok(entry.title.bg && entry.title.en);
     assert.ok(entry.fact.bg && entry.fact.en);
@@ -58,12 +60,17 @@ function testI18nIntegrity() {
 }
 
 function testAllLevels() {
-  assert.strictEqual(levelsMod.LABS.length, 4, 'Expected 4 labs');
+  assert.strictEqual(levelsMod.LABS.length, 6, 'Expected 6 labs');
   assert.strictEqual(levelsMod.SKINS.length, 12, 'Expected 12 skins');
-  assert.strictEqual(engine.LEVELS.length, 32, 'Expected exactly 32 levels');
+  assert.strictEqual(engine.LEVELS.length, 60, 'Expected exactly 60 levels');
+
+  for (let labId = 1; labId <= 6; labId++) {
+    const count = engine.LEVELS.filter(l => l.labId === labId).length;
+    assert.strictEqual(count, 10, `Expected 10 levels in Lab ${labId}, got ${count}`);
+  }
 
   const bossIds = engine.LEVELS.filter(l => l.isBoss).map(l => l.id);
-  assert.deepStrictEqual(bossIds, [10, 17, 24, 32], 'Expected 4 Boss levels at lab finales');
+  assert.deepStrictEqual(bossIds, [10, 20, 30, 40, 50, 60], 'Expected 6 Boss levels at lab finales');
 
   for (let i = 0; i < engine.LEVELS.length; i++) {
     const level = engine.LEVELS[i];
@@ -112,7 +119,14 @@ function testAllLevels() {
       const res = engine.simulatePulse(parsed.grid, state, nextHint.magnet.x, nextHint.magnet.y);
       assert.strictEqual(res.movedAny, true, 'Hint move must cause movement/rotation');
       assert.strictEqual(res.zapped, false, 'Hint move must not zap');
-      state = { bot: res.bot, blocks: res.blocks, compasses: res.compasses };
+      state = {
+        bot: res.bot,
+        blocks: res.blocks,
+        compasses: res.compasses,
+        acPoles: res.acPoles,
+        brokenIce: res.brokenIce,
+        collectedCrystals: res.collectedCrystals
+      };
       stepsTaken++;
       if (stepsTaken === level.par) {
         assert.strictEqual(res.won, true, `Level ${level.id} must win on move ${level.par}`);
@@ -224,15 +238,15 @@ function testV2Physics() {
   );
   assert.deepStrictEqual(gFromN.blocks[0], { kind: 'graphite', x: 2, y: 1 }, 'N pushes graphite left');
 
-  // 5. Preview includes compassPreviews
-  const prev18 = engine.getPreviewEffects(
-    engine.parseLevel(engine.LEVELS[17]).grid,
-    engine.parseLevel(engine.LEVELS[17]).startState,
+  // 5. Preview includes compassPreviews (Level 21 at index 20)
+  const prev21 = engine.getPreviewEffects(
+    engine.parseLevel(engine.LEVELS[20]).grid,
+    engine.parseLevel(engine.LEVELS[20]).startState,
     3,
     0
   );
-  assert.strictEqual(prev18.compassPreviews.length, 1);
-  assert.strictEqual(prev18.compassPreviews[0].willAlign, true);
+  assert.strictEqual(prev21.compassPreviews.length, 1);
+  assert.strictEqual(prev21.compassPreviews[0].willAlign, true);
 
   console.log('v2 physics unit tests: OK');
 }
@@ -266,21 +280,21 @@ function testRenderResilience() {
 }
 
 function testPortalPhysics() {
-  // 1. Portal momentum preservation + arrival and warp animation steps (Level 25)
-  const l25 = engine.parseLevel(engine.LEVELS[24]);
-  const r25 = engine.simulatePulse(l25.grid, l25.startState, 3, 1, { recordSteps: true });
-  assert.strictEqual(r25.portalUsed, true, 'Level 25 move 1 must trigger portalUsed');
-  assert.strictEqual(r25.portalBlocked, false);
-  assert.deepStrictEqual(r25.bot, { x: 6, y: 1, pol: 'N' }, 'Bot warps across wall and keeps momentum right to (6,1)');
-  assert.ok(r25.steps.some(s => s.isWarp && s.warpEvents.length === 1 && s.warpEvents[0].portalId === '1'), 'Warp step must record warpEvents');
+  // 1. Portal momentum preservation + arrival and warp animation steps (Level 31)
+  const l31 = engine.parseLevel(engine.LEVELS[30]);
+  const r31 = engine.simulatePulse(l31.grid, l31.startState, 3, 1, { recordSteps: true });
+  assert.strictEqual(r31.portalUsed, true, 'Level 31 move 1 must trigger portalUsed');
+  assert.strictEqual(r31.portalBlocked, false);
+  assert.deepStrictEqual(r31.bot, { x: 6, y: 1, pol: 'N' }, 'Bot warps across wall and keeps momentum right to (6,1)');
+  assert.ok(r31.steps.some(s => s.isWarp && s.warpEvents.length === 1 && s.warpEvents[0].portalId === '1'), 'Warp step must record warpEvents');
 
-  // 2. Dual-portal chaining (1 -> 2) and single-use-per-pulse anti-loop guard (Level 28)
-  const l28 = engine.parseLevel(engine.LEVELS[27]);
-  const r28 = engine.simulatePulse(l28.grid, l28.startState, 4, 1, { recordSteps: true });
-  assert.strictEqual(r28.portalUsed, true);
-  assert.deepStrictEqual(r28.bot, { x: 4, y: 4, pol: 'N' }, 'Bot chains 1 -> 2 and continues right to (4,4) without looping back');
-  const warpSteps28 = r28.steps.filter(s => s.isWarp);
-  assert.strictEqual(warpSteps28.length, 2, 'Chained portal move must emit 2 warp steps (portal 1 then portal 2)');
+  // 2. Dual-portal chaining (1 -> 2) and single-use-per-pulse anti-loop guard (Level 34)
+  const l34 = engine.parseLevel(engine.LEVELS[33]);
+  const r34 = engine.simulatePulse(l34.grid, l34.startState, 4, 1, { recordSteps: true });
+  assert.strictEqual(r34.portalUsed, true);
+  assert.deepStrictEqual(r34.bot, { x: 4, y: 4, pol: 'N' }, 'Bot chains 1 -> 2 and continues right to (4,4) without looping back');
+  const warpSteps34 = r34.steps.filter(s => s.isWarp);
+  assert.strictEqual(warpSteps34.length, 2, 'Chained portal move must emit 2 warp steps (portal 1 then portal 2)');
 
   // 3. Portal blocking when exit portal is occupied
   const blockGrid = [
@@ -300,17 +314,122 @@ function testPortalPhysics() {
   assert.strictEqual(blockRes.portalUsed, false);
   assert.deepStrictEqual(blockRes.bot, { x: 3, y: 1, pol: 'N' }, 'Bot must stop safely on entry portal when exit is plugged');
 
-  // 4. Level 32 Mega-Boss requires portals (unsolvable when portals removed)
-  const l32NoPortal = JSON.parse(JSON.stringify(engine.LEVELS[31]));
-  l32NoPortal.rows = l32NoPortal.rows.map(r => r.replace(/[12]/g, '.'));
-  const parsedNoP = engine.parseLevel(l32NoPortal);
+  // 4. Level 40 Mega-Boss requires portals (unsolvable when portals removed)
+  const l40NoPortal = JSON.parse(JSON.stringify(engine.LEVELS[39]));
+  l40NoPortal.rows = l40NoPortal.rows.map(r => r.replace(/[12]/g, '.'));
+  const parsedNoP = engine.parseLevel(l40NoPortal);
   const stuckRes = engine.findBestNextMove(parsedNoP.grid, parsedNoP.startState, parsedNoP.magnets, 10000);
   assert.strictEqual(stuckRes.status, 'stuck', 'Mega-Boss must be unsolvable without portals');
 
   console.log('Portal physics & Boss unit tests: OK');
 }
 
+function testLab5And6Physics() {
+  // 1. Diagonal bumpers '/' and '\' reflect momentum 90 degrees and record bounceEvents
+  const bumpGrid = [
+    '#######',
+    '#.....#',
+    '#R./..S',
+    '#.....#',
+    '#..\\\\.#',
+    '#######'
+  ].map(r => r.split(''));
+  const bUp = engine.simulatePulse(
+    bumpGrid,
+    { bot: { x: 1, y: 2, pol: 'N' }, blocks: [], compasses: [] },
+    6,
+    2,
+    { recordSteps: true }
+  );
+  assert.strictEqual(bUp.bumperHit, true);
+  assert.deepStrictEqual(bUp.bot, { x: 3, y: 1, pol: 'N' }, '/ bumper reflects RIGHT into UP');
+  assert.ok(bUp.steps.some(s => s.bounceEvents && s.bounceEvents.length === 1), 'Must emit bounceEvents');
+
+  // Closed 4-bumper loop terminates safely via visitedBumps guard
+  const loopGrid = [
+    '#######',
+    '#./R\\S#',
+    '#.....#',
+    '#.\\./.#',
+    '#######'
+  ].map(r => r.split(''));
+  const loopRes = engine.simulatePulse(
+    loopGrid,
+    { bot: { x: 3, y: 1, pol: 'N' }, blocks: [], compasses: [] },
+    5,
+    1,
+    { recordSteps: false }
+  );
+  assert.strictEqual(loopRes.bumperHit, true);
+
+  // 2. AC Electromagnet (A starts S, Z starts N) flips ONLY on movedAny && !zapped
+  const acGrid = [
+    '#######',
+    '#R...A#',
+    '#R....X',
+    '###.###'
+  ];
+  const acParsed = engine.parseLevel({
+    rows: ['#######', '#R...A#', '#...Z.#', '#######']
+  });
+  assert.strictEqual(engine.getMagnetType(acParsed.grid, acParsed.startState, 5, 1), 'S');
+  assert.strictEqual(engine.getMagnetType(acParsed.grid, acParsed.startState, 4, 2), 'N');
+  const acMove1 = engine.simulatePulse(acParsed.grid, acParsed.startState, 5, 1, { recordSteps: false });
+  assert.strictEqual(acMove1.movedAny, true);
+  assert.strictEqual(acMove1.acFlipped, true, 'Successful pulse must flip AC magnet polarity');
+  assert.deepStrictEqual(acMove1.bot, { x: 4, y: 1, pol: 'N' });
+  assert.strictEqual(engine.getMagnetType(acParsed.grid, acMove1, 5, 1), 'N', 'A(5,1) flipped S -> N');
+  const acNoOp = engine.simulatePulse(acParsed.grid, acParsed.startState, 4, 2, { recordSteps: false });
+  assert.strictEqual(acNoOp.movedAny, false);
+  assert.strictEqual(acNoOp.acFlipped, false, 'Zero-move pulse must NOT flip AC magnet');
+
+  // 3. Cryo-Ice 'I' blocks first hit, shatters, and passes magnetic rays
+  const iceParsed = engine.parseLevel(engine.LEVELS[50]); // Level 51
+  const iceHit = engine.simulatePulse(iceParsed.grid, iceParsed.startState, 5, 1, { recordSteps: true });
+  assert.strictEqual(iceHit.iceBroken, true, 'Level 51 move 1 must smash Cryo-Ice');
+  assert.deepStrictEqual(iceHit.brokenIce, [1]);
+  assert.deepStrictEqual(iceHit.bot, { x: 2, y: 1, pol: 'N' }, 'Bot stops in front of smashed ice');
+  assert.ok(iceHit.steps.some(s => s.iceEvents && s.iceEvents.length === 1), 'Must emit iceEvents');
+  const icePass = engine.simulatePulse(iceParsed.grid, iceHit, 5, 1, { recordSteps: false });
+  assert.strictEqual(icePass.iceBroken, false);
+  assert.deepStrictEqual(icePass.bot, { x: 4, y: 1, pol: 'N' }, 'Bot slides past shattered Cryo-Ice');
+
+  // 4. Energy Crystals 'E' gate Goal 'G' until all are collected
+  const cryParsed = engine.parseLevel({
+    rows: ['#######', '#R.G.S#', '#..E..#', '#######']
+  });
+  const reachEarly = engine.simulatePulse(cryParsed.grid, cryParsed.startState, 5, 1, { recordSteps: false });
+  assert.deepStrictEqual(reachEarly.bot, { x: 4, y: 1, pol: 'N' });
+  const crySimple = engine.parseLevel({
+    rows: ['#######', '#RGS..#', '#E....#', '#######']
+  });
+  const stepGoalLocked = engine.simulatePulse(crySimple.grid, {
+    bot: { x: 1, y: 1, pol: 'N' },
+    blocks: [],
+    compasses: [],
+    acPoles: [],
+    brokenIce: [],
+    collectedCrystals: [0]
+  }, 3, 1, { recordSteps: false });
+  assert.strictEqual(stepGoalLocked.bot.x, 2);
+  assert.strictEqual(stepGoalLocked.won, false, 'Goal G stays locked while crystal remains uncollected');
+
+  const cryCollect = engine.parseLevel(engine.LEVELS[52]); // Level 53
+  assert.strictEqual(engine.countRemainingCrystals(cryCollect.startState), 2);
+
+  // 5. Level 60 Ultra-Boss requires diagonal bumpers (unsolvable without '/' and '\')
+  const l60NoBump = JSON.parse(JSON.stringify(engine.LEVELS[59]));
+  l60NoBump.rows = l60NoBump.rows.map(r => r.replace(/[/\\]/g, '.'));
+  const parsedNoB = engine.parseLevel(l60NoBump);
+  const stuck60 = engine.findBestNextMove(parsedNoB.grid, parsedNoB.startState, parsedNoB.magnets, 15000);
+  assert.strictEqual(stuck60.status, 'stuck', 'Level 60 Ultra-Boss must be unsolvable without bumpers');
+
+  console.log('Lab 5 & Lab 6 mechanics (Bumpers, AC Magnets, Cryo-Ice, Crystals) unit tests: OK');
+}
+
 function testEditorAndShare() {
+  assert.strictEqual(editor.TOOLS.length, 22, 'Expected 22 editor tools');
+
   // 1. Blank draft & resize presets (7x5, 8x6, 9x6, 10x7)
   let draft = editor.createBlankDraft(8, 6, 'Тест на Марин');
   assert.strictEqual(draft.rows.length, 6);
@@ -346,6 +465,28 @@ function testEditorAndShare() {
   assert.strictEqual(rotRes.rotatedCompass, true);
   assert.strictEqual(draft.compasses[0].target, 'E');
 
+  // Cycling '/' -> '\' -> '.' and 'A' -> 'Z' -> '.' plus 'I' and 'E'
+  editor.applyToolToDraft(draft, 2, 3, '/', false);
+  assert.strictEqual(draft.rows[3].charAt(2), '/');
+  const bRot = editor.applyToolToDraft(draft, 2, 3, '/', false);
+  assert.strictEqual(bRot.rotatedBumper, true);
+  assert.strictEqual(draft.rows[3].charAt(2), '\\');
+  editor.applyToolToDraft(draft, 2, 3, '/', false);
+  assert.strictEqual(draft.rows[3].charAt(2), '.');
+
+  editor.applyToolToDraft(draft, 7, 2, 'A', false);
+  assert.strictEqual(draft.rows[2].charAt(7), 'A');
+  const acTog = editor.applyToolToDraft(draft, 7, 2, 'A', false);
+  assert.strictEqual(acTog.toggledAC, true);
+  assert.strictEqual(draft.rows[2].charAt(7), 'Z');
+  editor.applyToolToDraft(draft, 7, 2, 'A', false);
+  assert.strictEqual(draft.rows[2].charAt(7), '.');
+
+  editor.applyToolToDraft(draft, 3, 3, 'I', false);
+  assert.strictEqual(draft.rows[3].charAt(3), 'I');
+  editor.applyToolToDraft(draft, 4, 2, 'E', false);
+  assert.strictEqual(draft.rows[2].charAt(4), 'E');
+
   // 3. Validation checks for missing R, missing G, missing magnet, unpaired portal, unsolvable
   const noBot = editor.cloneLevel(draft);
   noBot.rows = noBot.rows.map(r => r.replace('R', '.'));
@@ -356,7 +497,7 @@ function testEditorAndShare() {
   assert.strictEqual(editor.validateAndSolveLevel(noGoal, 2000).errorKey, 'editorErrNoGoal');
 
   const noMagnet = editor.cloneLevel(draft);
-  noMagnet.rows = noMagnet.rows.map(r => r.replace(/[SN]/g, '.'));
+  noMagnet.rows = noMagnet.rows.map(r => r.replace(/[SNAZ]/g, '.'));
   assert.strictEqual(editor.validateAndSolveLevel(noMagnet, 2000).errorKey, 'editorErrNoMagnet');
 
   const unpairedPortal = editor.cloneLevel(draft);
@@ -410,6 +551,28 @@ function testEditorAndShare() {
 
   assert.strictEqual(editor.decodeSharedLevel('not-a-valid-code!!!').ok, false);
   assert.strictEqual(editor.decodeSharedLevel('https://example.com/?lvl=abc').ok, false);
+
+  // 4b. Custom Lab 5-6 level with '/', '\', 'A', 'I', 'E' + share URL round-trip
+  const customLab6 = {
+    name: 'Леден Пинбол',
+    author: 'Марин',
+    rows: [
+      '########',
+      '#E.R.I.A',
+      '#../../#',
+      '#\\.G...#',
+      '######S#'
+    ],
+    compasses: [],
+    par: 0
+  };
+  const solvedLab6 = editor.validateAndSolveLevel(customLab6, 15000);
+  assert.strictEqual(solvedLab6.solvable, true, 'Custom Lab 5-6 level must solve');
+  customLab6.par = solvedLab6.par;
+  const shareUrl6 = editor.buildShareUrl(customLab6, 'https://gmgeor.github.io/magnet-bot/');
+  const decoded6 = editor.decodeSharedLevel(shareUrl6);
+  assert.strictEqual(decoded6.ok, true);
+  assert.deepStrictEqual(decoded6.level.rows, customLab6.rows);
 
   // 5. Mock storage save/update/delete round-trip
   const mem = {};
@@ -474,6 +637,7 @@ testAllLevels();
 testSkinsCatalog();
 testV2Physics();
 testPortalPhysics();
+testLab5And6Physics();
 testEditorAndShare();
 testRenderResilience();
-console.log('ALL 32 LEVELS, PORTAL PHYSICS, EDITOR AND RESILIENCE TESTS PASSED');
+console.log('ALL 60 LEVELS, PORTAL, LAB 5-6 PHYSICS, EDITOR AND RESILIENCE TESTS PASSED');

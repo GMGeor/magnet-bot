@@ -9,6 +9,7 @@
 
   var STORAGE_STARS = 'magnetbot_stars_v2';
   var STORAGE_STARS_V1 = 'magnetbot_stars_v1';
+  var STORAGE_STARS_SCHEMA = 'magnetbot_stars_schema_v3';
   var STORAGE_LANG = 'magnetbot_lang_v2';
   var STORAGE_SKIN = 'magnetbot_skin_v2';
   var STORAGE_SEEN_NOTES = 'magnetbot_notes_v2';
@@ -212,14 +213,49 @@
   var cssW = 480;
   var cssH = 340;
 
+  function migrateStarsIfNeeded(starsObj) {
+    var schema = Platform.storage.get(STORAGE_STARS_SCHEMA, null);
+    if (schema === '60_v1') return starsObj;
+    var hasAny = false;
+    for (var k in starsObj) {
+      if (Object.prototype.hasOwnProperty.call(starsObj, k) && starsObj[k] > 0) {
+        hasAny = true;
+        break;
+      }
+    }
+    if (!hasAny) {
+      Platform.storage.set(STORAGE_STARS_SCHEMA, '60_v1');
+      return starsObj;
+    }
+    var remapped = {};
+    for (var key in starsObj) {
+      if (!Object.prototype.hasOwnProperty.call(starsObj, key)) continue;
+      var id = Number(key);
+      var val = starsObj[key];
+      if (!id || !val) continue;
+      var nextId = id;
+      if (id === 17) nextId = 19;
+      else if (id >= 18 && id <= 23) nextId = id + 3;
+      else if (id === 24) nextId = 27;
+      else if (id >= 25 && id <= 31) nextId = id + 6;
+      else if (id === 32) nextId = 40;
+      remapped[nextId] = Math.max(remapped[nextId] || 0, val);
+    }
+    Platform.storage.set(STORAGE_STARS, remapped);
+    Platform.storage.set(STORAGE_STARS_SCHEMA, '60_v1');
+    return remapped;
+  }
+
   function loadStars() {
     var v2 = Platform.storage.get(STORAGE_STARS, null);
-    if (v2 && typeof v2 === 'object') return v2;
+    if (v2 && typeof v2 === 'object') return migrateStarsIfNeeded(v2);
     var v1 = Platform.storage.get(STORAGE_STARS_V1, null);
     if (v1 && typeof v1 === 'object') {
-      Platform.storage.set(STORAGE_STARS, v1);
-      return v1;
+      var migrated = migrateStarsIfNeeded(v1);
+      Platform.storage.set(STORAGE_STARS, migrated);
+      return migrated;
     }
+    Platform.storage.set(STORAGE_STARS_SCHEMA, '60_v1');
     return {};
   }
 
@@ -384,16 +420,20 @@
 
   function renderLegend() {
     var items = [
-      { cls: 'badge-s', label: 'S', key: 'legendS', labs: [1, 2, 3, 4] },
-      { cls: 'badge-n', label: 'N', key: 'legendN', labs: [1, 2, 3, 4] },
-      { cls: 'badge-fe', label: 'Fe', key: 'legendFe', labs: [1, 2, 3, 4] },
-      { cls: 'badge-p', label: '⇄', key: 'legendP', labs: [1, 2, 3, 4] },
-      { cls: 'badge-glass', label: '🧊', key: 'legendGlass', labs: [2, 3, 4] },
-      { cls: 'badge-cu', label: 'Cu', key: 'legendCopper', labs: [2, 3, 4] },
-      { cls: 'badge-k', label: '🧭', key: 'legendCompass', labs: [3, 4] },
-      { cls: 'badge-c', label: 'C', key: 'legendGraphite', labs: [3, 4] },
-      { cls: 'badge-m', label: 'S', key: 'legendMagS', labs: [3] },
-      { cls: 'badge-portal', label: '🌀', key: 'legendPortal', labs: [4] }
+      { cls: 'badge-s', label: 'S', key: 'legendS', labs: [1, 2, 3, 4, 5, 6] },
+      { cls: 'badge-n', label: 'N', key: 'legendN', labs: [1, 2, 3, 4, 5, 6] },
+      { cls: 'badge-fe', label: 'Fe', key: 'legendFe', labs: [1, 2, 3, 4, 5, 6] },
+      { cls: 'badge-p', label: '⇄', key: 'legendP', labs: [1, 2, 3, 4, 5, 6] },
+      { cls: 'badge-glass', label: '🪟', key: 'legendGlass', labs: [2, 3, 4, 5, 6] },
+      { cls: 'badge-cu', label: 'Cu', key: 'legendCopper', labs: [2, 3, 4, 5, 6] },
+      { cls: 'badge-k', label: '🧭', key: 'legendCompass', labs: [3, 4, 5, 6] },
+      { cls: 'badge-c', label: 'C', key: 'legendGraphite', labs: [3, 4, 5, 6] },
+      { cls: 'badge-m', label: 'S', key: 'legendMagS', labs: [3, 4] },
+      { cls: 'badge-portal', label: '🌀', key: 'legendPortal', labs: [4, 5, 6] },
+      { cls: 'badge-bumper', label: '⟋', key: 'legendBumper', labs: [5, 6] },
+      { cls: 'badge-ac', label: '⚡', key: 'legendAC', labs: [5, 6] },
+      { cls: 'badge-ice', label: '❄️', key: 'legendIce', labs: [6] },
+      { cls: 'badge-crystal', label: '💎', key: 'legendCrystal', labs: [6] }
     ];
 
     legendBarEl.innerHTML = '';
@@ -682,7 +722,7 @@
       levelData.grid,
       currentState,
       levelData.magnets,
-      5000
+      25000
     );
     if (hint.status === 'ok') {
       hintMagnet = hint.magnet;
@@ -965,7 +1005,8 @@
   function triggerMagnet(mx, my) {
     if (activeAnim || isWon || isZapped) return;
     var ch = levelData.grid[my] && levelData.grid[my][mx];
-    if (ch !== 'S' && ch !== 'N') return;
+    if (!Engine.isMagnetChar(ch)) return;
+    var liveType = Engine.getMagnetType(levelData.grid, currentState, mx, my);
 
     var preview = Engine.getPreviewEffects(levelData.grid, currentState, mx, my);
     var res = Engine.simulatePulse(levelData.grid, currentState, mx, my, { recordSteps: true });
@@ -1003,7 +1044,7 @@
     pulseRings.push({
       x: mx,
       y: my,
-      color: ch === 'S' ? '#60a5fa' : '#f87171',
+      color: liveType === 'S' ? '#60a5fa' : '#f87171',
       start: now
     });
 
@@ -1012,6 +1053,9 @@
       bot: { x: currentState.bot.x, y: currentState.bot.y, pol: currentState.bot.pol },
       blocks: currentState.blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
       compasses: currentState.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+      acPoles: (currentState.acPoles || []).slice(),
+      brokenIce: (currentState.brokenIce || []).slice(),
+      collectedCrystals: (currentState.collectedCrystals || []).slice(),
       doorOpen: startDoor
     };
 
@@ -1021,7 +1065,7 @@
     activeAnim = {
       mx: mx,
       my: my,
-      mType: ch,
+      mType: liveType,
       frames: frames,
       startCompasses: startFrame.compasses,
       targetCompasses: res.compasses,
@@ -1031,6 +1075,9 @@
       lastTrailTs: 0,
       playedDoorSound: false,
       playedWarps: {},
+      playedBounces: {},
+      playedIce: {},
+      playedCrystals: {},
       res: res
     };
 
@@ -1042,15 +1089,25 @@
     currentState = {
       bot: { x: res.bot.x, y: res.bot.y, pol: res.bot.pol },
       blocks: res.blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
-      compasses: res.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; })
+      compasses: res.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+      acPoles: (res.acPoles || []).slice(),
+      brokenIce: (res.brokenIce || []).slice(),
+      collectedCrystals: (res.collectedCrystals || []).slice()
     };
     activeAnim = null;
 
     if (res.portalBlocked && !res.zapped && !res.won) {
       Sound.playPortalBlocked();
     }
+    if (res.acFlipped && !res.zapped) {
+      Sound.playACFlip();
+      pulseRings.push({ x: anim.mx, y: anim.my, color: '#facc15', start: now });
+    }
 
-    if (res.flipped) {
+    var remCrystals = Engine.countRemainingCrystals(currentState);
+    if (!res.won && !res.zapped && levelData.grid[currentState.bot.y][currentState.bot.x] === 'G' && remCrystals > 0) {
+      setTip(tr('crystalsLeftTip', { n: remCrystals }), 'warn', true);
+    } else if (res.flipped) {
       Sound.playFlip();
       Platform.haptics.flip();
       pulseRings.push({
@@ -1062,6 +1119,14 @@
       setTip(currentState.bot.pol === 'S' ? tr('flippedToS') : tr('flippedToN'), 'flip', true);
     } else if (res.portalBlocked && !res.zapped && !res.won) {
       setTip(tr('portalBlockedTip'), 'warn', true);
+    } else if (res.allCrystalsNowCollected && !res.zapped && !res.won) {
+      setTip(tr('allCrystalsTip'), 'good', true);
+    } else if (res.crystalCollected && !res.zapped && !res.won) {
+      setTip(tr('crystalCollectedTip'), 'good', true);
+    } else if (res.iceBroken && !res.zapped && !res.won) {
+      setTip(tr('iceBrokenTip'), 'good', true);
+    } else if (res.acFlipped && !res.zapped && !res.won) {
+      setTip(tr('acFlippedTip'), 'flip', true);
     } else if (res.copperBraked && !res.zapped && !res.won) {
       Sound.playCopperBrake();
       Platform.haptics.copper();
@@ -1071,6 +1136,8 @@
       setTip(tr('compassAlignedTip'), 'good', true);
     } else if (res.portalUsed && !res.zapped && !res.won) {
       setTip(tr('portalTip'), 'good', true);
+    } else if (res.bumperHit && !res.zapped && !res.won) {
+      setTip(tr('bumperTip'), 'good', true);
     } else if (!res.zapped && !res.won) {
       if (appMode === 'campaign') {
         setTip(Engine.LEVELS[levelIndex].tip[lang]);
@@ -1334,14 +1401,141 @@
     ctx.restore();
   }
 
-  function drawGoal(px, py, s, now) {
+  function drawBumper(px, py, s, ch, now) {
+    var inset = s * 0.2;
+    var x1 = px + inset;
+    var x2 = px + s - inset;
+    var y1 = ch === '/' ? (py + s - inset) : (py + inset);
+    var y2 = ch === '/' ? (py + inset) : (py + s - inset);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(56, 189, 248, ' + (0.28 + 0.14 * Math.sin(now * 0.005)) + ')';
+    ctx.lineWidth = s * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = s * 0.13;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = Math.max(2, s * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(x1, y1, s * 0.065, 0, Math.PI * 2);
+    ctx.arc(x2, y2, s * 0.065, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawIceBlock(px, py, s, intact, now) {
+    ctx.save();
+    if (!intact) {
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.48)';
+      ctx.lineWidth = 1.5;
+      var shards = [
+        [0.24, 0.26, 0.12, 0.09],
+        [0.64, 0.30, 0.11, 0.08],
+        [0.34, 0.68, 0.13, 0.08],
+        [0.68, 0.66, 0.10, 0.11]
+      ];
+      for (var i = 0; i < shards.length; i++) {
+        var sh = shards[i];
+        roundRectPath(px + s * sh[0], py + s * sh[1], s * sh[2], s * sh[3], 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    var pad = s * 0.09;
+    roundRectPath(px + pad, py + pad, s - pad * 2, s - pad * 2, 8);
+    var grad = ctx.createLinearGradient(px, py, px + s, py + s);
+    grad.addColorStop(0, 'rgba(224, 242, 254, 0.92)');
+    grad.addColorStop(0.5, 'rgba(125, 211, 252, 0.85)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.85)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.65 + 0.2 * Math.sin(now * 0.004)) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + s * 0.26, py + s * 0.34);
+    ctx.lineTo(px + s * 0.48, py + s * 0.50);
+    ctx.lineTo(px + s * 0.36, py + s * 0.72);
+    ctx.moveTo(px + s * 0.48, py + s * 0.50);
+    ctx.lineTo(px + s * 0.72, py + s * 0.44);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCrystal(px, py, s, now) {
+    var cx = px + s / 2;
+    var cy = py + s / 2 + Math.sin(now * 0.005 + px) * (s * 0.045);
+    var rx = s * 0.23;
+    var ry = s * 0.31;
+
+    ctx.save();
+    var halo = ctx.createRadialGradient(cx, cy, rx * 0.2, cx, cy, ry * 1.45);
+    halo.addColorStop(0, 'rgba(34, 211, 238, 0.45)');
+    halo.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ry * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry);
+    ctx.lineTo(cx + rx, cy);
+    ctx.lineTo(cx, cy + ry);
+    ctx.lineTo(cx - rx, cy);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+    g.addColorStop(0, '#ecfeff');
+    g.addColorStop(0.45, '#22d3ee');
+    g.addColorStop(1, '#7c3aed');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = '#cffafe';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry + 2);
+    ctx.lineTo(cx + rx * 0.45, cy - ry * 0.1);
+    ctx.lineTo(cx, cy + ry * 0.25);
+    ctx.lineTo(cx - rx * 0.45, cy - ry * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGoal(px, py, s, now, remainingCrystals) {
     var cx = px + s / 2;
     var cy = py + s / 2;
     var r = s * 0.34;
+    var locked = (remainingCrystals || 0) > 0;
 
     ctx.save();
     var grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r * 1.25);
-    grad.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+    grad.addColorStop(0, locked ? 'rgba(139, 92, 246, 0.36)' : 'rgba(16, 185, 129, 0.45)');
     grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1349,16 +1543,16 @@
     ctx.fill();
 
     ctx.translate(cx, cy);
-    ctx.rotate(now * 0.002);
-    ctx.strokeStyle = '#34d399';
+    ctx.rotate(now * (locked ? 0.0008 : 0.002));
+    ctx.strokeStyle = locked ? '#a78bfa' : '#34d399';
     ctx.lineWidth = 3;
     ctx.setLineDash([s * 0.14, s * 0.08]);
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.rotate(-now * 0.0045);
-    ctx.strokeStyle = '#fde047';
+    ctx.rotate(-now * (locked ? 0.0016 : 0.0045));
+    ctx.strokeStyle = locked ? '#c4b5fd' : '#fde047';
     ctx.lineWidth = 2.2;
     ctx.setLineDash([s * 0.1, s * 0.08]);
     ctx.beginPath();
@@ -1366,18 +1560,27 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    for (var i = 0; i < 8; i++) {
-      var ang = (i * Math.PI) / 4;
-      var rad = i % 2 === 0 ? s * 0.15 : s * 0.06;
-      var sx = Math.cos(ang) * rad;
-      var sy = Math.sin(ang) * rad;
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
+    if (locked) {
+      ctx.rotate(now * 0.0008);
+      ctx.fillStyle = '#ddd6fe';
+      ctx.font = '800 ' + Math.round(s * 0.25) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🔒' + remainingCrystals, 0, 1);
+    } else {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var ang = (i * Math.PI) / 4;
+        var rad = i % 2 === 0 ? s * 0.15 : s * 0.06;
+        var sx = Math.cos(ang) * rad;
+        var sy = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
   }
 
@@ -1501,7 +1704,7 @@
     ctx.restore();
   }
 
-  function drawMagnet(px, py, s, type, isHovered, isHint, isNoMove, now) {
+  function drawMagnet(px, py, s, type, isHovered, isHint, isNoMove, now, isAC) {
     var isS = type === 'S';
     var primary = isS ? '#2563eb' : '#dc2626';
     var glow = isS ? '#60a5fa' : '#f87171';
@@ -1517,8 +1720,8 @@
     roundRectPath(px + 3, py + 3, s - 6, s - 6, 11);
     ctx.fillStyle = '#334155';
     ctx.fill();
-    ctx.strokeStyle = isHovered ? '#fde047' : '#64748b';
-    ctx.lineWidth = isHovered ? 2.8 : 1.6;
+    ctx.strokeStyle = isHovered ? '#fde047' : (isAC ? '#f59e0b' : '#64748b');
+    ctx.lineWidth = isHovered ? 2.8 : (isAC ? 2.2 : 1.6);
     ctx.stroke();
 
     ctx.fillStyle = '#d97706';
@@ -1537,6 +1740,18 @@
     grad.addColorStop(1, dark);
     ctx.fillStyle = grad;
     ctx.fill();
+
+    if (isAC) {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.lineDashOffset = -(now * 0.02);
+      roundRectPath(px + pad - 1, py + pad - 1, s - pad * 2 + 2, s - pad * 2 + 2, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     if (isHovered) {
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
@@ -1561,10 +1776,16 @@
     }
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 ' + Math.round(s * 0.42) + 'px system-ui, sans-serif';
+    ctx.font = '900 ' + Math.round(s * (isAC ? 0.38 : 0.42)) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(type, cx, cy + 1);
+    ctx.fillText(type, cx - (isAC ? s * 0.05 : 0), cy + 1);
+
+    if (isAC) {
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 ' + Math.round(s * 0.22) + 'px system-ui, sans-serif';
+      ctx.fillText('⚡', px + s * 0.74, py + s * 0.29);
+    }
 
     ctx.restore();
   }
@@ -2370,7 +2591,7 @@
 
   function drawPreviewOverlay(now, previewData) {
     if (!hoveredMagnet || activeAnim || isWon || isZapped || !previewData) return;
-    var mType = hoveredMagnet.type;
+    var mType = Engine.getMagnetType(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y) || hoveredMagnet.type;
     var beamColor = mType === 'S' ? 'rgba(59, 130, 246, 0.22)' : 'rgba(239, 68, 68, 0.22)';
     var lineColor = mType === 'S' ? 'rgba(147, 197, 253, 0.7)' : 'rgba(252, 165, 165, 0.7)';
 
@@ -2461,6 +2682,36 @@
               Sound.playDoorOpen();
             }
 
+            if (fB.bounceEvents && fB.bounceEvents.length > 0 && !activeAnim.playedBounces[seg]) {
+              activeAnim.playedBounces[seg] = true;
+              Sound.playBumper();
+              Platform.haptics.bumper();
+              for (var bvi = 0; bvi < fB.bounceEvents.length; bvi++) {
+                var bev = fB.bounceEvents[bvi];
+                spawnParticles(bev.x, bev.y, '#38bdf8', 9, 105);
+              }
+            }
+
+            if (fB.iceEvents && fB.iceEvents.length > 0 && !activeAnim.playedIce[seg]) {
+              activeAnim.playedIce[seg] = true;
+              Sound.playIceBreak();
+              Platform.haptics.ice();
+              for (var ivi = 0; ivi < fB.iceEvents.length; ivi++) {
+                var iev = fB.iceEvents[ivi];
+                spawnParticles(iev.x, iev.y, '#e0f2fe', 16, 130);
+              }
+            }
+
+            if (fB.crystalEvents && fB.crystalEvents.length > 0 && !activeAnim.playedCrystals[seg]) {
+              activeAnim.playedCrystals[seg] = true;
+              Sound.playCrystal();
+              Platform.haptics.crystal();
+              for (var cvi = 0; cvi < fB.crystalEvents.length; cvi++) {
+                var cev = fB.crystalEvents[cvi];
+                spawnParticles(cev.x, cev.y, '#22d3ee', 14, 120);
+              }
+            }
+
             var bx;
             var by;
             var interpBlocks = [];
@@ -2538,6 +2789,9 @@
               bot: { x: bx, y: by, pol: fA.bot.pol },
               blocks: interpBlocks,
               compasses: activeAnim.targetCompasses,
+              acPoles: fA.acPoles || currentState.acPoles,
+              brokenIce: fB.brokenIce || fA.brokenIce || currentState.brokenIce,
+              collectedCrystals: fB.collectedCrystals || fA.collectedCrystals || currentState.collectedCrystals,
               doorOpen: fA.doorOpen || fB.doorOpen
             };
           }
@@ -2553,6 +2807,7 @@
       var doorOpen = typeof drawState.doorOpen === 'boolean'
         ? drawState.doorOpen
         : (currentState.bot ? Engine.isDoorOpen(levelData.grid, currentState) : false);
+      var remCrystalsDraw = Engine.countRemainingCrystals(drawState);
 
       var previewData = (appMode !== 'editor' && currentState.bot && hoveredMagnet && !activeAnim && !isWon && !isZapped)
         ? Engine.getPreviewEffects(levelData.grid, currentState, hoveredMagnet.x, hoveredMagnet.y)
@@ -2572,6 +2827,8 @@
       ctx.fillStyle = pal.boardBg;
       ctx.fill();
 
+      var iceIdxDraw = 0;
+      var cryIdxDraw = 0;
       for (var y = 0; y < levelData.H; y++) {
         for (var x = 0; x < levelData.W; x++) {
           var ch = levelData.grid[y][x];
@@ -2597,7 +2854,7 @@
           } else if (ch === 'U') {
             drawCopperPad(pos.x, pos.y, tileSize, ts);
           } else if (ch === 'G') {
-            drawGoal(pos.x, pos.y, tileSize, ts);
+            drawGoal(pos.x, pos.y, tileSize, ts, remCrystalsDraw);
           } else if (ch === 'X') {
             drawHazard(pos.x, pos.y, tileSize, ts, pal);
           } else if (ch === 'B') {
@@ -2613,6 +2870,18 @@
             drawPolarityPad(pos.x, pos.y, tileSize, ts);
           } else if (ch === '1' || ch === '2') {
             drawPortal(pos.x, pos.y, tileSize, ch, ts);
+          } else if (ch === '/' || ch === '\\') {
+            drawBumper(pos.x, pos.y, tileSize, ch, ts);
+          } else if (ch === 'I') {
+            var iceIntactDraw = !(drawState.brokenIce && drawState.brokenIce[iceIdxDraw] === 1);
+            iceIdxDraw++;
+            drawIceBlock(pos.x, pos.y, tileSize, iceIntactDraw, ts);
+          } else if (ch === 'E') {
+            var cryTakenDraw = !!(drawState.collectedCrystals && drawState.collectedCrystals[cryIdxDraw] === 1);
+            cryIdxDraw++;
+            if (!cryTakenDraw) {
+              drawCrystal(pos.x, pos.y, tileSize, ts);
+            }
           }
         }
       }
@@ -2642,7 +2911,8 @@
         var flash = noMoveFlash && noMoveFlash.x === m.x && noMoveFlash.y === m.y && (ts - noMoveFlash.start < 280)
           ? noMoveFlash
           : null;
-        drawMagnet(mPos.x, mPos.y, tileSize, m.type, isHov, isHint, flash, ts);
+        var liveMType = Engine.getMagnetType(levelData.grid, drawState, m.x, m.y) || m.type;
+        drawMagnet(mPos.x, mPos.y, tileSize, liveMType, isHov, isHint, flash, ts, !!m.isAC);
       }
 
       for (var pri = pulseRings.length - 1; pri >= 0; pri--) {
@@ -2856,7 +3126,10 @@
     currentState = Engine.cloneState({
       bot: levelData.startState.bot ? { x: levelData.startState.bot.x, y: levelData.startState.bot.y, pol: levelData.startState.bot.pol } : null,
       blocks: levelData.startState.blocks,
-      compasses: levelData.startState.compasses
+      compasses: levelData.startState.compasses,
+      acPoles: levelData.startState.acPoles,
+      brokenIce: levelData.startState.brokenIce,
+      collectedCrystals: levelData.startState.collectedCrystals
     });
     history = [];
     moves = 0;
@@ -3128,6 +3401,12 @@
           break;
         }
       }
+    } else if (res.rotatedBumper) {
+      Sound.playBumper();
+      setTip(tr('editorBumperRotated', { dir: levelData.grid[tile.y][tile.x] }), 'good', true);
+    } else if (res.toggledAC) {
+      Sound.playACFlip();
+      setTip(tr('editorACToggled', { pole: Engine.getMagnetType(levelData.grid, currentState, tile.x, tile.y) }), 'flip', true);
     }
   }
 
@@ -3152,7 +3431,7 @@
     }
 
     var ch = levelData.grid[tile.y][tile.x];
-    if (ch !== 'S' && ch !== 'N') return;
+    if (!Engine.isMagnetChar(ch)) return;
 
     if (e.pointerType === 'mouse') {
       triggerMagnet(tile.x, tile.y);
@@ -3164,7 +3443,11 @@
     var holdTimer = setTimeout(function () {
       if (!activePointer || activePointer.id !== ptrId) return;
       activePointer.touchPreviewActive = true;
-      hoveredMagnet = { x: tile.x, y: tile.y, type: ch };
+      hoveredMagnet = {
+        x: tile.x,
+        y: tile.y,
+        type: Engine.getMagnetType(levelData.grid, currentState, tile.x, tile.y)
+      };
       Platform.haptics.preview();
     }, 220);
 
@@ -3196,8 +3479,12 @@
     if (e.pointerType === 'mouse') {
       if (tile) {
         var ch = levelData.grid[tile.y][tile.x];
-        if (ch === 'S' || ch === 'N') {
-          hoveredMagnet = { x: tile.x, y: tile.y, type: ch };
+        if (Engine.isMagnetChar(ch)) {
+          hoveredMagnet = {
+            x: tile.x,
+            y: tile.y,
+            type: Engine.getMagnetType(levelData.grid, currentState, tile.x, tile.y)
+          };
           canvas.style.cursor = 'pointer';
           return;
         }

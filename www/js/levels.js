@@ -21,6 +21,16 @@
       id: 4,
       name: { bg: 'Лаб 4: Портали', en: 'Lab 4: Portals' },
       subtitle: { bg: 'Магнитни портали и Мега-Бос', en: 'Magnetic portals & Mega-Boss' }
+    },
+    {
+      id: 5,
+      name: { bg: 'Лаб 5: Рикошети и AC', en: 'Lab 5: Ricochet & AC' },
+      subtitle: { bg: 'Отбивачи и променливи магнити', en: 'Diagonal bumpers & AC magnets' }
+    },
+    {
+      id: 6,
+      name: { bg: 'Лаб 6: Лед и Кристали', en: 'Lab 6: Cryo & Crystals' },
+      subtitle: { bg: 'Крио-лед, кристали и Ултра-Бос', en: 'Cryo-ice, crystals & Ultra-Boss' }
     }
   ];
 
@@ -146,8 +156,8 @@
       reqBosses: 4,
       name: { bg: 'Магнит-Дракон', en: 'Magnet-Dragon' },
       desc: {
-        bg: 'Рога, крилца и огнена следа (победи всички 4 Боса!)',
-        en: 'Horns, wings & rising flame trail (beat all 4 Bosses!)'
+        bg: 'Рога, крилца и огнена следа (победи 4 Боса!)',
+        en: 'Horns, wings & rising flame trail (beat 4 Bosses!)'
       }
     }
   ];
@@ -455,9 +465,44 @@
     {
       id: 17,
       labId: 2,
+      par: 5,
+      name: { bg: 'Стъклена верига', en: 'Glass Chain' },
+      tip: {
+        bg: 'Обърни полюса си на ⇄, прекарай желязото през стъклото на бутона и отвори вратата!',
+        en: 'Flip your pole on ⇄, pull Iron onto the button through glass, and unlock the gate!'
+      },
+      rows: [
+        '###S#####',
+        '#R.U.==.S',
+        '##..#...#',
+        '#..PF.B=N',
+        '#..=.DG=N',
+        '###S#N###'
+      ]
+    },
+    {
+      id: 18,
+      labId: 2,
       par: 6,
-      isBoss: true,
-      name: { bg: 'Изпитът на Медта', en: 'Copper Finale' },
+      name: { bg: 'Огледално стъкло', en: 'Mirror Glass' },
+      tip: {
+        bg: 'Ползвай двете медни спирачки, за да заобиколиш искрите и да паркираш желязото!',
+        en: 'Use both Copper pads to dodge sparks while sliding the Iron crate to the button!'
+      },
+      rows: [
+        '###S###S#',
+        '#R.U.X.GS',
+        '##.U..D.S',
+        '#F.X..=.S',
+        '#....B###',
+        '###S#S###'
+      ]
+    },
+    {
+      id: 19,
+      labId: 2,
+      par: 6,
+      name: { bg: 'Медното изпитание', en: 'Copper Trial' },
       tip: {
         bg: 'Използвай заедно желязото, медта, стъклото и смяната на полюса!',
         en: 'Combine Iron, Copper braking, Glass walls, and a Polarity Flip!'
@@ -471,10 +516,30 @@
         '####S####'
       ]
     },
-
-    // LAB 3: COMPASS, GRAPHITE & S-BLOCKS (18-24)
     {
-      id: 18,
+      id: 20,
+      labId: 2,
+      par: 8,
+      isBoss: true,
+      name: { bg: 'БОС: Меденият шеф!', en: 'BOSS: Copper Commander!' },
+      tip: {
+        bg: 'Босът на Лаб 2! Маневрирай с червените (N) и сините (S) магнити през стъклото за 8 хода!',
+        en: 'Lab 2 Boss! Thread Red (N) and Blue (S) magnets through Glass in 8 moves!'
+      },
+      rows: [
+        '###S###N##',
+        '#R.U.X=G=S',
+        '#..P...D.N',
+        'S..=..F..#',
+        'N.X....U.N',
+        '#...B.#.N#',
+        '###SS#####'
+      ]
+    },
+
+    // LAB 3: COMPASS, GRAPHITE & S-BLOCKS (21-30)
+    {
+      id: 21,
       labId: 3,
       par: 3,
       newFeature: 'compass',
@@ -494,7 +559,7 @@
       ]
     },
     {
-      id: 19,
+      id: 22,
       labId: 3,
       par: 4,
       name: { bg: 'Внимавай със стрелката!', en: 'Watch the Needle!' },
@@ -513,7 +578,7 @@
       ]
     },
     {
-      id: 20,
+      id: 23,
       labId: 3,
       par: 3,
       newFeature: 'graphite',
@@ -532,7 +597,7 @@
       ]
     },
     {
-      id: 21,
+      id: 24,
       labId: 3,
       par: 4,
       name: { bg: 'Желязо срещу Графит', en: 'Iron vs. Graphite' },
@@ -550,7 +615,7 @@
       ]
     },
     {
-      id: 22,
+      id: 25,
       labId: 3,
       par: 4,
       newFeature: 'mag_S',
@@ -569,7 +634,7 @@
       ]
     },
     {
-      id: 23,
+      id: 26,
       labId: 3,
       par: 4,
       name: { bg: 'Двойният компас', en: 'Double Compass' },
@@ -591,14 +656,13 @@
       ]
     },
     {
-      id: 24,
+      id: 27,
       labId: 3,
       par: 6,
-      isBoss: true,
-      name: { bg: 'Големият Мастер-Тест!', en: 'Grand Master Test!' },
+      name: { bg: 'Майсторският тест', en: 'Master Qualification' },
       tip: {
-        bg: 'Последното изпитание на Лаб 3! Комбинирай графит, компас, мед, стъкло и смяна на полюса!',
-        en: 'Lab 3 Boss Test! Combine Graphite, Compass, Copper, Glass, and Polarity Flip!'
+        bg: 'Комбинирай графит, компас, мед, стъкло и смяна на полюса за точния път!',
+        en: 'Combine Graphite, Compass, Copper, Glass, and Polarity Flip cleanly!'
       },
       compasses: [{ x: 3, y: 2, dir: 'W', target: 'N' }],
       rows: [
@@ -610,10 +674,73 @@
         '###S#####'
       ]
     },
-
-    // LAB 4: MAGNETIC PORTALS & MEGA-BOSS (25-32)
     {
-      id: 25,
+      id: 28,
+      labId: 3,
+      par: 6,
+      name: { bg: 'Танцът на кубовете', en: 'Crate Choreography' },
+      tip: {
+        bg: 'В една зала са заедно графит (C) и постоянен S-куб! Раздели ги внимателно.',
+        en: 'Graphite (C) and an S-Block share the hall — steer each cube to its target!'
+      },
+      rows: [
+        '###S###S#',
+        '#R.U=X.GS',
+        '##..B##D#',
+        'S.MCUB=.#',
+        '#.......S',
+        '###SS####'
+      ]
+    },
+    {
+      id: 29,
+      labId: 3,
+      par: 8,
+      name: { bg: 'Синхронни стрелки', en: 'Synchronized Needles' },
+      tip: {
+        bg: 'Двата компаса и графитът се движат от същите импулси — изчисли реда!',
+        en: 'Both compasses and Graphite share the magnetic rails — plan every turn!'
+      },
+      compasses: [
+        { x: 3, y: 1, dir: 'E', target: 'W' },
+        { x: 5, y: 3, dir: 'S', target: 'N' }
+      ],
+      rows: [
+        '#####SSN#',
+        'S..K.==GS',
+        '#R.#..PDN',
+        'S.C.BK..#',
+        '#.....U.S',
+        '#S#######'
+      ]
+    },
+    {
+      id: 30,
+      labId: 3,
+      par: 9,
+      isBoss: true,
+      name: { bg: 'БОС: Генералът на Полетата!', en: 'BOSS: Field General!' },
+      tip: {
+        bg: 'Босът на Лаб 3! Двойни компаси, графит, S-куб, мед и смяна на полюса в 9 хода!',
+        en: 'Lab 3 Boss! Twin compasses, Graphite, S-Block, Copper & Polarity Flip in 9 moves!'
+      },
+      compasses: [
+        { x: 3, y: 1, dir: 'E', target: 'N' },
+        { x: 6, y: 3, dir: 'E', target: 'S' }
+      ],
+      rows: [
+        '###S###N##',
+        '#R.K=.XG=S',
+        '##.#B##D.#',
+        'S.MCUBK..#',
+        '#.P.U..UXN',
+        '##S#S#S###'
+      ]
+    },
+
+    // LAB 4: MAGNETIC PORTALS & MEGA-BOSS (31-40)
+    {
+      id: 31,
       labId: 4,
       par: 3,
       newFeature: 'portal',
@@ -632,7 +759,7 @@
       ]
     },
     {
-      id: 26,
+      id: 32,
       labId: 4,
       par: 4,
       name: { bg: 'Инерция през портала!', en: 'Portal Momentum!' },
@@ -650,7 +777,7 @@
       ]
     },
     {
-      id: 27,
+      id: 33,
       labId: 4,
       par: 4,
       name: { bg: 'Телепорт на желязо', en: 'Iron Teleport' },
@@ -668,7 +795,7 @@
       ]
     },
     {
-      id: 28,
+      id: 34,
       labId: 4,
       par: 5,
       name: { bg: 'Двойни портали', en: 'Double Portals' },
@@ -686,7 +813,7 @@
       ]
     },
     {
-      id: 29,
+      id: 35,
       labId: 4,
       par: 5,
       name: { bg: 'Портал и Медна спирачка', en: 'Portal & Copper Brake' },
@@ -704,7 +831,7 @@
       ]
     },
     {
-      id: 30,
+      id: 36,
       labId: 4,
       par: 5,
       name: { bg: 'Графит през дупката', en: 'Graphite Wormhole' },
@@ -722,7 +849,7 @@
       ]
     },
     {
-      id: 31,
+      id: 37,
       labId: 4,
       par: 6,
       name: { bg: 'Запуши портала!', en: 'Plug the Portal!' },
@@ -740,14 +867,51 @@
       ]
     },
     {
-      id: 32,
+      id: 38,
+      labId: 4,
+      par: 6,
+      name: { bg: 'Компас през тунела', en: 'Tunnel Compass' },
+      tip: {
+        bg: 'Телепортирай графита (C), завърти компаса и смени полюса през двата портала!',
+        en: 'Warp Graphite (C), align the compass, and flip your pole across dual portals!'
+      },
+      compasses: [{ x: 2, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '##SS###N#',
+        'SC.1.2=GS',
+        '#.K.....#',
+        '#2.RPD..N',
+        '#....1=X#',
+        '#########'
+      ]
+    },
+    {
+      id: 39,
+      labId: 4,
+      par: 7,
+      name: { bg: 'Парадоксът на S-куба', en: 'S-Block Paradox' },
+      tip: {
+        bg: 'Запуши или премини през двата портала със синия S-куб и медните спирачки!',
+        en: 'Thread both portal pairs with the Blue S-Block and Copper pads!'
+      },
+      rows: [
+        '####S###S#',
+        'SM.1=1U..N',
+        '#R.#.#..B#',
+        '#.##2PD.=N',
+        '#..2...G=S',
+        '#S#####N##'
+      ]
+    },
+    {
+      id: 40,
       labId: 4,
       par: 8,
       isBoss: true,
       name: { bg: 'МЕГА-БОС: Властелинът на Порталите!', en: 'MEGA-BOSS: Portal Master!' },
       tip: {
-        bg: 'Големият Мега-Бос! Комбинирай два портала, компас, желязо, мед, стъкло и смяна на полюса за 8 хода!',
-        en: 'The Grand Mega-Boss! Combine dual portals, compass, iron, copper, glass & polarity flip in 8 moves!'
+        bg: 'Босът на Лаб 4! Комбинирай два портала, компас, желязо, мед, стъкло и смяна на полюса за 8 хода!',
+        en: 'Lab 4 Boss! Combine dual portals, compass, iron, copper, glass & polarity flip in 8 moves!'
       },
       compasses: [{ x: 4, y: 2, dir: 'W', target: 'N' }],
       rows: [
@@ -758,6 +922,381 @@
         '#U.2=S=###',
         'NX2.P#=###',
         '#S####S###'
+      ]
+    },
+
+    // LAB 5: DIAGONAL BUMPERS & AC ELECTROMAGNETS (41-50)
+    {
+      id: 41,
+      labId: 5,
+      par: 3,
+      newFeature: 'bumper',
+      name: { bg: 'Магнитен рикошет!', en: 'Magnetic Ricochet!' },
+      tip: {
+        bg: 'Диагоналните отбивачи (/ и \\) завиват всеки плъзгащ се обект на 90 градуса!',
+        en: 'Diagonal bumpers (/ and \\) deflect any sliding object by 90 degrees!'
+      },
+      rows: [
+        '##S#####',
+        '#R...\\.S',
+        '#./....#',
+        '#......#',
+        '##.../G#',
+        '######S#'
+      ]
+    },
+    {
+      id: 42,
+      labId: 5,
+      par: 4,
+      name: { bg: 'Двоен зигзаг', en: 'Double Zigzag' },
+      tip: {
+        bg: 'Прелети през серия от отбивачи — проследи ъгъла преди да натиснеш магнита!',
+        en: 'Bounce through a chain of bumpers — trace the 90° turns before pulsing!'
+      },
+      rows: [
+        '##S#S####',
+        '#R..G\\..S',
+        '#./....##',
+        '#..#../.#',
+        '##.../.##',
+        '######S##'
+      ]
+    },
+    {
+      id: 43,
+      labId: 5,
+      par: 4,
+      name: { bg: 'Рикошет на желязо', en: 'Iron Ricochet' },
+      tip: {
+        bg: 'Не само Маг-Бот скача на отбивачите — завий железния куб (Fe) право към бутона!',
+        en: 'Iron crates (Fe) bounce on bumpers too — bank the crate onto the button!'
+      },
+      rows: [
+        '#S######',
+        '#F..\\.GS',
+        '#....#D#',
+        '#...../S',
+        '#R..B..#',
+        '########'
+      ]
+    },
+    {
+      id: 44,
+      labId: 5,
+      par: 4,
+      newFeature: 'ac_magnet',
+      name: { bg: 'Променлив магнит (AC)!', en: 'AC Electromagnet!' },
+      tip: {
+        bg: 'AC магнитът (⚡) сменя полюса си между Син (S) и Червен (N) след всеки успешен ход!',
+        en: 'The AC Electromagnet (⚡) flips polarity between Blue (S) and Red (N) after every successful move!'
+      },
+      rows: [
+        '#####S##',
+        '#/.R.FBA',
+        '#..../G#',
+        '#......#',
+        '#...D.=S',
+        '########'
+      ]
+    },
+    {
+      id: 45,
+      labId: 5,
+      par: 5,
+      name: { bg: 'Превключвател край искрите', en: 'Flip Near Sparks' },
+      tip: {
+        bg: 'Използвай смяната на AC магнита от S на N, за да оттласнеш бота в другата посока!',
+        en: 'Use the AC magnet flip from S to N to rebound Magnet-Bot back across the bumpers!'
+      },
+      rows: [
+        '##S###S##',
+        '#R.\\./..A',
+        '#./....##',
+        '#.....X.#',
+        '##./...GS',
+        '#########'
+      ]
+    },
+    {
+      id: 46,
+      labId: 5,
+      par: 5,
+      name: { bg: 'Пинбол спирачка', en: 'Pinball Brake' },
+      tip: {
+        bg: 'AC магнитът ⚡N започва Червен и става Син след ход — внимавай кога обръщаш полюса си!',
+        en: 'AC magnet ⚡N starts Red and flips to Blue after a move — time your polarity flip!'
+      },
+      rows: [
+        '##S##N##',
+        '#R..\\==S',
+        '#X.../.#',
+        'S./.U..#',
+        '#.P..UGZ',
+        '######N#'
+      ]
+    },
+    {
+      id: 47,
+      labId: 5,
+      par: 6,
+      name: { bg: 'Бутонът на AC вълната', en: 'AC Wave Gate' },
+      tip: {
+        bg: 'Паркирай желязото на първия бутон и прекарай графита (C) по диагоналите до втория!',
+        en: 'Park Iron on the first button and bank Graphite (C) down the bumpers to the second!'
+      },
+      rows: [
+        '#####S###',
+        '#/R.=FB=A',
+        '#...B/..#',
+        'S.C./..D#',
+        '#....UXGS',
+        '#######S#'
+      ]
+    },
+    {
+      id: 48,
+      labId: 5,
+      par: 7,
+      name: { bg: 'Рикошет през портала', en: 'Portal Pinball' },
+      tip: {
+        bg: 'Телепортирай се с инерция към отбивача, обърни полюса и пресечи вратата с ⚡N!',
+        en: 'Warp straight into a diagonal bumper, flip polarity, and cross the gate with ⚡N!'
+      },
+      rows: [
+        '###S####N#',
+        '#R.1=1\\.=S',
+        '##.#F.B=GS',
+        '#.2..U.D.Z',
+        'SP.2....##',
+        '#S########'
+      ]
+    },
+    {
+      id: 49,
+      labId: 5,
+      par: 7,
+      name: { bg: 'Двойна фаза', en: 'Dual AC Phase' },
+      tip: {
+        bg: 'Два AC магнита (⚡) в една стая! Насочи компаса и обърни полюса преди финалния рикошет.',
+        en: 'Two AC magnets share the lab! Align the compass and flip polarity before the final bounce.'
+      },
+      compasses: [{ x: 3, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '###S#####',
+        '#/.R.FB=A',
+        '#..K#..##',
+        '#...P.D.N',
+        'N.../...A',
+        '####G##N#'
+      ]
+    },
+    {
+      id: 50,
+      labId: 5,
+      par: 8,
+      isBoss: true,
+      name: { bg: 'БОС: Пинбол Маестро!', en: 'BOSS: Pinball Maestro!' },
+      tip: {
+        bg: 'Босът на Лаб 5! AC магнит, два портала, отбивачи, компас и желязо за 8 хода!',
+        en: 'Lab 5 Boss! Chain AC pulses, dual portals, bumpers, compass & Iron in 8 moves!'
+      },
+      compasses: [{ x: 4, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '####SS##N#',
+        '#/R1=1FB=A',
+        '#...K...\\#',
+        '#.#G./.2.#',
+        '#..2..PD.N',
+        '#....UX..S',
+        '##########'
+      ]
+    },
+
+    // LAB 6: CRYO-ICE, CRYSTALS & ULTRA-BOSS (51-60)
+    {
+      id: 51,
+      labId: 6,
+      par: 3,
+      newFeature: 'cryo_ice',
+      name: { bg: 'Крио-леден щит!', en: 'Cryo-Ice Barrier!' },
+      tip: {
+        bg: 'Крио-ледът (❄️) пропуска магнитните лъчи и спира движението веднъж — след удар се чупи!',
+        en: 'Cryo-Ice (❄️) passes magnetic rays and blocks you once — hitting it shatters it open!'
+      },
+      rows: [
+        '#######',
+        '#R.I.S#',
+        '#.##..#',
+        '#...G.#',
+        '####S##'
+      ]
+    },
+    {
+      id: 52,
+      labId: 6,
+      par: 4,
+      name: { bg: 'Ледоразбивач', en: 'Icebreaker Iron' },
+      tip: {
+        bg: 'Разбий леда с железния куб (Fe) по пътя към бутона — след това пътят му е свободен!',
+        en: 'Smash the Cryo-Ice with the Iron crate (Fe) on the way to the button!'
+      },
+      rows: [
+        '#####S##',
+        '#F.IB=.S',
+        '##.#.#.#',
+        '#R...D.S',
+        '#.....G#',
+        '######S#'
+      ]
+    },
+    {
+      id: 53,
+      labId: 6,
+      par: 4,
+      newFeature: 'crystal',
+      name: { bg: 'Енергийни кристали!', en: 'Energy Crystals!' },
+      tip: {
+        bg: 'Финалният портал (⭐) се отключва, след като Маг-Бот събере всички кристали (💎)!',
+        en: 'The Goal portal (⭐) stays locked until Magnet-Bot collects every crystal (💎)!'
+      },
+      rows: [
+        '#S######',
+        '#G######',
+        '#R.E...S',
+        '#.#.##.#',
+        'S..E...#',
+        '######S#'
+      ]
+    },
+    {
+      id: 54,
+      labId: 6,
+      par: 5,
+      name: { bg: 'Кристален рикошет', en: 'Crystal Bankshot' },
+      tip: {
+        bg: 'Прелети през всички 3 кристала с помощта на отбивача и медната спирачка!',
+        en: 'Sweep up all 3 crystals using the bumper turn and Copper brake pad!'
+      },
+      rows: [
+        '#S#######',
+        '#G#######',
+        '#R.E.\\..S',
+        '#....U..#',
+        'S..E...ES',
+        '#####S###'
+      ]
+    },
+    {
+      id: 55,
+      labId: 6,
+      par: 5,
+      name: { bg: 'Леден телепорт', en: 'Frozen Warp' },
+      tip: {
+        bg: 'Излез от портала направо в крио-леда, за да го строшиш, а после събери двата кристала!',
+        en: 'Burst out of the portal straight into Cryo-Ice to smash it, then grab both crystals!'
+      },
+      rows: [
+        '###S###S#',
+        '#R1=1IE.S',
+        '###=.##.#',
+        '#..G....#',
+        'SX.U.E..S',
+        '#######S#'
+      ]
+    },
+    {
+      id: 56,
+      labId: 6,
+      par: 6,
+      name: { bg: 'Променлива слана', en: 'AC Frost' },
+      tip: {
+        bg: 'Счупи леда с ⚡S, преобърни посоката с ⚡N за левия кристал и събери трите за 6 хода!',
+        en: 'Crack the ice on ⚡S, flip to ⚡N for the left crystal, and collect all 3 in 6 moves!'
+      },
+      rows: [
+        '###S#####',
+        '#E.R.I.EA',
+        '##.#.#..#',
+        '#....../#',
+        '#E....G=S',
+        '#S#####S#'
+      ]
+    },
+    {
+      id: 57,
+      labId: 6,
+      par: 7,
+      name: { bg: 'Диамагнитен ледолом', en: 'Diamagnetic Icepick' },
+      tip: {
+        bg: 'Графитът (C) също може да разбива крио-лед! Разчисти горната стая и събери кристалите.',
+        en: 'Graphite (C) smashes Cryo-Ice too! Clear the top lane to press the button safely.'
+      },
+      rows: [
+        '##S######',
+        'S.=CI.B=N',
+        '#.G#.##.#',
+        '#R..I.D.S',
+        'S.U..E.E#',
+        '#######S#'
+      ]
+    },
+    {
+      id: 58,
+      labId: 6,
+      par: 8,
+      name: { bg: 'Кристалният пръстен', en: 'Crystal Circuit' },
+      tip: {
+        bg: 'Минаваш покрай заключената цел още по средата на пътя — отключи я, след като вземеш и двата кристала!',
+        en: 'You pass the locked Goal early — loop through Copper and broken ice to unlock it!'
+      },
+      rows: [
+        '####S#S##',
+        '#R1.=1I.S',
+        '##.#.#E.#',
+        '#/2.#2./#',
+        'SGE.I.U.S',
+        '#######S#'
+      ]
+    },
+    {
+      id: 59,
+      labId: 6,
+      par: 8,
+      name: { bg: 'Полярният сейф', en: 'Polar Vault' },
+      tip: {
+        bg: 'AC вълни, лед, кристали, отбивач, компас и смяна на полюса преди ледената врата!',
+        en: 'Chain AC pulses, ice smash, bumper, polarity flip, and compass lock!'
+      },
+      compasses: [{ x: 2, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '##S######',
+        '#E.R.I.EA',
+        '#.K#....#',
+        '#..=P../N',
+        '#...UIDGN',
+        '####N##S#'
+      ]
+    },
+    {
+      id: 60,
+      labId: 6,
+      par: 10,
+      isBoss: true,
+      name: { bg: 'УЛТРА-БОС: Сърцето на Реактора!', en: 'ULTRA-BOSS: Reactor Core!' },
+      tip: {
+        bg: 'Върховният Ултра-Бос! Всички механики от 6-те лаборатории в 10 перфектни хода!',
+        en: 'The Ultimate Ultra-Boss! Master every gadget across all 6 Labs in 10 optimal moves!'
+      },
+      compasses: [{ x: 4, y: 2, dir: 'W', target: 'N' }],
+      rows: [
+        '####SS##N#',
+        '#/R1=1FB=A',
+        '#E..K...\\#',
+        '#.#G./.2E#',
+        '#I.2.IPD.Z',
+        '#E...UX..S',
+        '#S########'
       ]
     }
   ];

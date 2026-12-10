@@ -57,6 +57,9 @@
     copper: function () { impact('MEDIUM', [18, 25, 10]); },
     compass: function () { impact('LIGHT', 14); },
     portal: function () { impact('MEDIUM', [14, 24, 20]); },
+    bumper: function () { impact('LIGHT', 14); },
+    ice: function () { impact('MEDIUM', [16, 18, 22]); },
+    crystal: function () { impact('LIGHT', [10, 18, 12]); },
     zap: function () { impact('HEAVY', [35, 30, 45]); },
     win: function () { impact('MEDIUM', [20, 40, 20, 40, 45]); }
   };

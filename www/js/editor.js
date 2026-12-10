@@ -10,8 +10,8 @@
   var MAX_W = 10;
   var MIN_H = 5;
   var MAX_H = 8;
-  var VALID_TILES = '.#=SNRGFCMXBDPKU12';
-  var DRAG_TOOLS = { '.': true, '#': true, '=': true, 'X': true, 'U': true };
+  var VALID_TILES = '.#=SNRGFCMXBDPKU12/\\\\AZIE';
+  var DRAG_TOOLS = { '.': true, '#': true, '=': true, 'X': true, 'U': true, 'I': true, 'E': true };
   var COMPASS_DIRS = ['N', 'E', 'S', 'W'];
   var STORAGE_CUSTOM_LEVELS = 'magnetbot_custom_levels_v1';
   var MAX_CUSTOM_LEVELS = 30;
@@ -35,13 +35,17 @@
     { ch: 'B', badge: '●',  cls: 'badge-btn',    key: 'toolBtn' },
     { ch: 'D', badge: '🚪', cls: 'badge-door',   key: 'toolDoor' },
     { ch: 'P', badge: '⇄',  cls: 'badge-p',      key: 'toolFlip' },
-    { ch: '=', badge: '🧊', cls: 'badge-glass',  key: 'toolGlass' },
+    { ch: '=', badge: '🪟', cls: 'badge-glass',  key: 'toolGlass' },
     { ch: 'U', badge: 'Cu', cls: 'badge-cu',     key: 'toolCopper' },
     { ch: 'K', badge: '🧭', cls: 'badge-k',      key: 'toolCompass' },
     { ch: 'C', badge: 'C',  cls: 'badge-c',      key: 'toolGraphite' },
     { ch: 'M', badge: 'S■', cls: 'badge-m',      key: 'toolMagS' },
     { ch: '1', badge: '🌀', cls: 'badge-portal', key: 'toolPortal1' },
-    { ch: '2', badge: '🟣', cls: 'badge-p2',     key: 'toolPortal2' }
+    { ch: '2', badge: '🟣', cls: 'badge-p2',     key: 'toolPortal2' },
+    { ch: '/', badge: '⟋',  cls: 'badge-bumper',  key: 'toolBumper' },
+    { ch: 'A', badge: '⚡S', cls: 'badge-ac',      key: 'toolAC' },
+    { ch: 'I', badge: '❄️', cls: 'badge-ice',     key: 'toolIce' },
+    { ch: 'E', badge: '💎', cls: 'badge-crystal', key: 'toolCrystal' }
   ];
 
   function clampInt(n, min, max) {
@@ -103,6 +107,10 @@
     return { x: 1, y: 1 };
   }
 
+  function isEdMagnet(ch) {
+    return ch === 'S' || ch === 'N' || ch === 'A' || ch === 'Z';
+  }
+
   function resizeDraft(draft, newW, newH) {
     var width = clampInt(newW, MIN_W, MAX_W);
     var height = clampInt(newH, MIN_H, MAX_H);
@@ -130,18 +138,18 @@
     }
 
     for (var bx = 1; bx < Math.min(oldW - 1, width - 1); bx++) {
-      if (oldH > 0 && (oldGrid[0][bx] === 'S' || oldGrid[0][bx] === 'N')) {
+      if (oldH > 0 && isEdMagnet(oldGrid[0][bx])) {
         grid[0][bx] = oldGrid[0][bx];
       }
-      if (oldH > 1 && (oldGrid[oldH - 1][bx] === 'S' || oldGrid[oldH - 1][bx] === 'N')) {
+      if (oldH > 1 && isEdMagnet(oldGrid[oldH - 1][bx])) {
         grid[height - 1][bx] = oldGrid[oldH - 1][bx];
       }
     }
     for (var by = 1; by < Math.min(oldH - 1, height - 1); by++) {
-      if (oldW > 0 && (oldGrid[by][0] === 'S' || oldGrid[by][0] === 'N')) {
+      if (oldW > 0 && isEdMagnet(oldGrid[by][0])) {
         grid[by][0] = oldGrid[by][0];
       }
-      if (oldW > 1 && (oldGrid[by][oldW - 1] === 'S' || oldGrid[by][oldW - 1] === 'N')) {
+      if (oldW > 1 && isEdMagnet(oldGrid[by][oldW - 1])) {
         grid[by][width - 1] = oldGrid[by][oldW - 1];
       }
     }
@@ -157,7 +165,7 @@
         } else if (grid[cy][cx] === 'G') {
           if (seenG) grid[cy][cx] = '.';
           seenG = true;
-        } else if (grid[cy][cx] === 'S' || grid[cy][cx] === 'N') {
+        } else if (isEdMagnet(grid[cy][cx])) {
           magnetCount++;
         }
       }
@@ -216,15 +224,15 @@
 
   function applyToolToDraft(draft, x, y, tool, isDrag) {
     if (!draft || !draft.rows || !draft.rows.length) {
-      return { changed: false, rotatedCompass: false, draft: draft };
+      return { changed: false, rotatedCompass: false, rotatedBumper: false, toggledAC: false, draft: draft };
     }
     var H = draft.rows.length;
     var W = draft.rows[0].length;
     if (x < 0 || x >= W || y < 0 || y >= H) {
-      return { changed: false, rotatedCompass: false, draft: draft };
+      return { changed: false, rotatedCompass: false, rotatedBumper: false, toggledAC: false, draft: draft };
     }
     if (VALID_TILES.indexOf(tool) === -1) {
-      return { changed: false, rotatedCompass: false, draft: draft };
+      return { changed: false, rotatedCompass: false, rotatedBumper: false, toggledAC: false, draft: draft };
     }
 
     var grid = draft.rows.map(function (r) { return r.split(''); });
@@ -235,6 +243,8 @@
     var cur = grid[y][x];
     var changed = false;
     var rotatedCompass = false;
+    var rotatedBumper = false;
+    var toggledAC = false;
 
     if (tool === 'R') {
       if (cur !== 'R') {
@@ -298,6 +308,44 @@
         compasses.push({ x: x, y: y, dir: 'W', target: 'N' });
         changed = true;
       }
+    } else if (tool === '/') {
+      if (cur === '/') {
+        if (!isDrag) {
+          grid[y][x] = '\\';
+          changed = true;
+          rotatedBumper = true;
+        }
+      } else if (cur === '\\') {
+        if (!isDrag) {
+          grid[y][x] = '.';
+          changed = true;
+        }
+      } else {
+        if (cur === 'K') {
+          compasses = removeCompassAt(compasses, x, y);
+        }
+        grid[y][x] = '/';
+        changed = true;
+      }
+    } else if (tool === 'A') {
+      if (cur === 'A') {
+        if (!isDrag) {
+          grid[y][x] = 'Z';
+          changed = true;
+          toggledAC = true;
+        }
+      } else if (cur === 'Z') {
+        if (!isDrag) {
+          grid[y][x] = '.';
+          changed = true;
+        }
+      } else {
+        if (cur === 'K') {
+          compasses = removeCompassAt(compasses, x, y);
+        }
+        grid[y][x] = 'A';
+        changed = true;
+      }
     } else {
       if (cur === tool) {
         if (!isDrag && tool !== '.') {
@@ -320,7 +368,13 @@
       draft.par = 0;
     }
 
-    return { changed: changed, rotatedCompass: rotatedCompass, draft: draft };
+    return {
+      changed: changed,
+      rotatedCompass: rotatedCompass,
+      rotatedBumper: rotatedBumper,
+      toggledAC: toggledAC,
+      draft: draft
+    };
   }
 
   function validateStructure(draft) {
@@ -351,7 +405,7 @@
         }
         if (ch === 'R') rCount++;
         else if (ch === 'G') gCount++;
-        else if (ch === 'S' || ch === 'N') magnetCount++;
+        else if (isEdMagnet(ch)) magnetCount++;
         else if (ch === '1') p1Count++;
         else if (ch === '2') p2Count++;
       }
@@ -376,7 +430,7 @@
       parsed.grid,
       parsed.startState,
       parsed.magnets,
-      typeof maxStates === 'number' ? maxStates : 15000
+      typeof maxStates === 'number' ? maxStates : 25000
     );
     if (hint.status === 'ok') {
       return {

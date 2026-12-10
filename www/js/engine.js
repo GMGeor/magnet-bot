@@ -35,13 +35,140 @@
 
   function cloneState(state) {
     return {
-      bot: { x: state.bot.x, y: state.bot.y, pol: state.bot.pol },
-      blocks: state.blocks.map(function (b) {
+      bot: state.bot ? { x: state.bot.x, y: state.bot.y, pol: state.bot.pol } : null,
+      blocks: (state.blocks || []).map(function (b) {
         return { kind: b.kind, x: b.x, y: b.y };
       }),
-      compasses: state.compasses.map(function (c) {
+      compasses: (state.compasses || []).map(function (c) {
         return { x: c.x, y: c.y, dir: c.dir, target: c.target };
-      })
+      }),
+      acPoles: (state.acPoles || []).slice(),
+      brokenIce: (state.brokenIce || []).slice(),
+      collectedCrystals: (state.collectedCrystals || []).slice()
+    };
+  }
+
+  function isMagnetChar(ch) {
+    return ch === 'S' || ch === 'N' || ch === 'A' || ch === 'Z';
+  }
+
+  function isBumperChar(ch) {
+    return ch === '/' || ch === '\\';
+  }
+
+  function findTileIndex(grid, tx, ty, matcher) {
+    var idx = 0;
+    for (var y = 0; y < grid.length; y++) {
+      for (var x = 0; x < grid[y].length; x++) {
+        if (matcher(grid[y][x])) {
+          if (x === tx && y === ty) return idx;
+          idx++;
+        }
+      }
+    }
+    return -1;
+  }
+
+  function getMagnetType(grid, state, mx, my) {
+    var ch = grid[my] && grid[my][mx];
+    if (ch === 'S' || ch === 'N') return ch;
+    if (ch === 'A' || ch === 'Z') {
+      var acIdx = findTileIndex(grid, mx, my, function (c) {
+        return c === 'A' || c === 'Z';
+      });
+      if (state && state.acPoles && acIdx !== -1 && (state.acPoles[acIdx] === 'S' || state.acPoles[acIdx] === 'N')) {
+        return state.acPoles[acIdx];
+      }
+      return ch === 'A' ? 'S' : 'N';
+    }
+    return null;
+  }
+
+  function isIceIntact(grid, state, x, y) {
+    if (!grid[y] || grid[y][x] !== 'I') return false;
+    var iceIdx = findTileIndex(grid, x, y, function (c) { return c === 'I'; });
+    if (iceIdx === -1) return false;
+    return !(state && state.brokenIce && state.brokenIce[iceIdx] === 1);
+  }
+
+  function allCrystalsCollected(state) {
+    var arr = (state && state.collectedCrystals) || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] !== 1) return false;
+    }
+    return true;
+  }
+
+  function countRemainingCrystals(state) {
+    var arr = (state && state.collectedCrystals) || [];
+    var left = 0;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] !== 1) left++;
+    }
+    return left;
+  }
+
+  function buildSpecialMaps(grid, state) {
+    var H = grid.length;
+    var W = grid[0].length;
+    var acMap = [];
+    var iceMap = [];
+    var crystalMap = [];
+    var acDefaults = [];
+    var iceCount = 0;
+    var crystalCount = 0;
+
+    for (var y = 0; y < H; y++) {
+      var aRow = [];
+      var iRow = [];
+      var cRow = [];
+      for (var x = 0; x < W; x++) {
+        var ch = grid[y][x];
+        if (ch === 'A' || ch === 'Z') {
+          aRow.push(acDefaults.length);
+          acDefaults.push(ch === 'A' ? 'S' : 'N');
+        } else {
+          aRow.push(-1);
+        }
+        if (ch === 'I') {
+          iRow.push(iceCount++);
+        } else {
+          iRow.push(-1);
+        }
+        if (ch === 'E') {
+          cRow.push(crystalCount++);
+        } else {
+          cRow.push(-1);
+        }
+      }
+      acMap.push(aRow);
+      iceMap.push(iRow);
+      crystalMap.push(cRow);
+    }
+
+    var acPoles = [];
+    for (var ai = 0; ai < acDefaults.length; ai++) {
+      var curPol = state && state.acPoles && state.acPoles[ai];
+      acPoles.push(curPol === 'S' || curPol === 'N' ? curPol : acDefaults[ai]);
+    }
+
+    var brokenIce = [];
+    for (var ii = 0; ii < iceCount; ii++) {
+      brokenIce.push(state && state.brokenIce && state.brokenIce[ii] === 1 ? 1 : 0);
+    }
+
+    var collectedCrystals = [];
+    for (var ci = 0; ci < crystalCount; ci++) {
+      collectedCrystals.push(state && state.collectedCrystals && state.collectedCrystals[ci] === 1 ? 1 : 0);
+    }
+
+    return {
+      acMap: acMap,
+      iceMap: iceMap,
+      crystalMap: crystalMap,
+      acPoles: acPoles,
+      brokenIce: brokenIce,
+      collectedCrystals: collectedCrystals
     };
   }
 
@@ -55,6 +182,9 @@
     var blocks = [];
     var magnets = [];
     var goal = null;
+    var acPoles = [];
+    var brokenIce = [];
+    var collectedCrystals = [];
 
     for (var y = 0; y < H; y++) {
       for (var x = 0; x < W; x++) {
@@ -72,7 +202,15 @@
           blocks.push({ kind: 'mag_S', x: x, y: y });
           grid[y][x] = '.';
         } else if (ch === 'S' || ch === 'N') {
-          magnets.push({ x: x, y: y, type: ch });
+          magnets.push({ x: x, y: y, type: ch, isAC: false });
+        } else if (ch === 'A' || ch === 'Z') {
+          var initPol = ch === 'A' ? 'S' : 'N';
+          magnets.push({ x: x, y: y, type: initPol, isAC: true });
+          acPoles.push(initPol);
+        } else if (ch === 'I') {
+          brokenIce.push(0);
+        } else if (ch === 'E') {
+          collectedCrystals.push(0);
         } else if (ch === 'G') {
           goal = { x: x, y: y };
         }
@@ -87,7 +225,14 @@
       grid: grid,
       W: W,
       H: H,
-      startState: { bot: bot, blocks: blocks, compasses: compasses },
+      startState: {
+        bot: bot,
+        blocks: blocks,
+        compasses: compasses,
+        acPoles: acPoles,
+        brokenIce: brokenIce,
+        collectedCrystals: collectedCrystals
+      },
       magnets: magnets,
       goal: goal
     };
@@ -144,7 +289,7 @@
     var W = grid[0].length;
     if (x < 0 || x >= W || y < 0 || y >= H) return true;
     var ch = grid[y][x];
-    if (ch === '#' || ch === '=' || ch === 'S' || ch === 'N' || ch === 'K') return true;
+    if (ch === '#' || ch === '=' || isMagnetChar(ch) || ch === 'K') return true;
     if (ch === 'D' && !doorOpen) return true;
     return false;
   }
@@ -153,17 +298,33 @@
     var recordSteps = !options || options.recordSteps !== false;
     var H = grid.length;
     var W = grid[0].length;
-    var mType = grid[my] && grid[my][mx];
+    var maps = buildSpecialMaps(grid, state);
+    var acPoles = maps.acPoles;
+    var brokenIce = maps.brokenIce;
+    var collectedCrystals = maps.collectedCrystals;
+    var acIdx = maps.acMap[my] !== undefined && maps.acMap[my][mx] !== undefined ? maps.acMap[my][mx] : -1;
+    var rawCh = grid[my] && grid[my][mx];
+    var mType = (rawCh === 'S' || rawCh === 'N')
+      ? rawCh
+      : (acIdx !== -1 ? acPoles[acIdx] : null);
 
     if (mType !== 'S' && mType !== 'N') {
       return {
         bot: { x: state.bot.x, y: state.bot.y, pol: state.bot.pol },
         blocks: state.blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
         compasses: state.compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+        acPoles: acPoles,
+        brokenIce: brokenIce,
+        collectedCrystals: collectedCrystals,
         movedAny: false,
         botMoved: false,
         zapped: false,
         flipped: false,
+        acFlipped: false,
+        bumperHit: false,
+        iceBroken: false,
+        crystalCollected: false,
+        allCrystalsNowCollected: false,
         won: false,
         doorOpened: false,
         compassRotated: false,
@@ -182,10 +343,14 @@
     });
 
     var startDoorOpen = isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses });
+    var hadAllCrystalsStart = allCrystalsCollected({ collectedCrystals: collectedCrystals });
     var steps = [];
     var movedAny = false;
     var botMoved = false;
     var zapped = false;
+    var bumperHit = false;
+    var iceBroken = false;
+    var crystalCollected = false;
     var compassRotated = false;
     var compassAligned = false;
     var copperBraked = false;
@@ -200,7 +365,8 @@
       vx: 0,
       vy: 0,
       rayDist: 0,
-      usedPortals: {}
+      usedPortals: {},
+      visitedBumps: {}
     }];
     for (var bi0 = 0; bi0 < blocks.length; bi0++) {
       entities.push({
@@ -211,7 +377,8 @@
         vx: 0,
         vy: 0,
         rayDist: 0,
-        usedPortals: {}
+        usedPortals: {},
+        visitedBumps: {}
       });
     }
 
@@ -219,7 +386,7 @@
       return o.kind === 'bot' ? bot : blocks[o.idx];
     }
 
-    // Collect objects along each cardinal ray (rays pass through '=', 'K', '1', '2')
+    // Collect objects along each cardinal ray (rays pass through '=', 'K', '1', '2', '/', '\', 'I', 'E')
     for (var dirIdx = 0; dirIdx < CARDINAL_DIRS.length; dirIdx++) {
       var dx = CARDINAL_DIRS[dirIdx][0];
       var dy = CARDINAL_DIRS[dirIdx][1];
@@ -229,7 +396,7 @@
         var y = my + dy * d;
         if (x < 0 || x >= W || y < 0 || y >= H) break;
         var ch = grid[y][x];
-        if (ch === '#' || ch === 'S' || ch === 'N') break;
+        if (ch === '#' || isMagnetChar(ch)) break;
 
         if (ch === 'K') {
           for (var cpi = 0; cpi < compasses.length; cpi++) {
@@ -263,7 +430,7 @@
       }
     }
 
-    var maxSteps = Math.max(W, H) * 3;
+    var maxSteps = Math.max(40, W * H + 8);
     for (var step = 0; step < maxSteps; step++) {
       var doorOpen = isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses });
       var activeObjs = entities.filter(function (e) { return e.active; });
@@ -274,6 +441,7 @@
       var want = new Map();
       var canMove = new Map();
       var targetClaim = new Map();
+      var iceEvents = [];
 
       for (var i = 0; i < activeObjs.length; i++) {
         var o = activeObjs[i];
@@ -290,6 +458,16 @@
         if (isStaticBlocked(grid, w.nx, w.ny, doorOpen)) {
           canMove.set(o, false);
           o.active = false;
+        } else {
+          var iceIdx = maps.iceMap[w.ny][w.nx];
+          if (iceIdx !== -1 && brokenIce[iceIdx] === 0) {
+            canMove.set(o, false);
+            o.active = false;
+            brokenIce[iceIdx] = 1;
+            iceBroken = true;
+            movedAny = true;
+            iceEvents.push({ x: w.nx, y: w.ny });
+          }
         }
       }
 
@@ -342,6 +520,8 @@
 
       var steppedThisTick = false;
       var arrivedPortal = [];
+      var bounceEvents = [];
+      var crystalEvents = [];
 
       for (var i = 0; i < activeObjs.length; i++) {
         var o = activeObjs[i];
@@ -360,28 +540,62 @@
           zapped = true;
           o.active = false;
         }
+        if (o.kind === 'bot' && !zapped && grid[w.ny][w.nx] === 'E') {
+          var cIdx = maps.crystalMap[w.ny][w.nx];
+          if (cIdx !== -1 && collectedCrystals[cIdx] === 0) {
+            collectedCrystals[cIdx] = 1;
+            crystalCollected = true;
+            crystalEvents.push({ x: w.nx, y: w.ny });
+          }
+        }
         if (o.mat.brakesOnCopper && grid[w.ny][w.nx] === 'U') {
           o.active = false;
           copperBraked = true;
         }
         var landedCh = grid[w.ny][w.nx];
+        if (o.active && isBumperChar(landedCh)) {
+          var nvx = landedCh === '/' ? -o.vy : o.vy;
+          var nvy = landedCh === '/' ? -o.vx : o.vx;
+          var bumpKey = w.nx + ',' + w.ny + ',' + nvx + ',' + nvy;
+          bumperHit = true;
+          bounceEvents.push({
+            x: w.nx,
+            y: w.ny,
+            ch: landedCh,
+            kind: o.kind,
+            idx: o.idx
+          });
+          if (o.visitedBumps[bumpKey]) {
+            o.active = false;
+          } else {
+            o.visitedBumps[bumpKey] = true;
+            o.vx = nvx;
+            o.vy = nvy;
+          }
+        }
         if (isPortalChar(landedCh) && !o.usedPortals[landedCh]) {
           arrivedPortal.push(o);
         }
       }
 
-      if (!steppedThisTick) break;
-
-      if (recordSteps) {
+      if (recordSteps && (steppedThisTick || iceEvents.length > 0)) {
         steps.push({
           bot: { x: bot.x, y: bot.y, pol: bot.pol },
           blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
           compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+          acPoles: acPoles.slice(),
+          brokenIce: brokenIce.slice(),
+          collectedCrystals: collectedCrystals.slice(),
           doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
           isWarp: false,
-          warpEvents: []
+          warpEvents: [],
+          bounceEvents: bounceEvents,
+          iceEvents: iceEvents,
+          crystalEvents: crystalEvents
         });
       }
+
+      if (!steppedThisTick) break;
 
       var warpEvents = [];
       for (var api = 0; api < arrivedPortal.length; api++) {
@@ -428,9 +642,15 @@
           bot: { x: bot.x, y: bot.y, pol: bot.pol },
           blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
           compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+          acPoles: acPoles.slice(),
+          brokenIce: brokenIce.slice(),
+          collectedCrystals: collectedCrystals.slice(),
           doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
           isWarp: true,
-          warpEvents: warpEvents
+          warpEvents: warpEvents,
+          bounceEvents: [],
+          iceEvents: [],
+          crystalEvents: []
         });
       }
 
@@ -442,9 +662,15 @@
         bot: { x: bot.x, y: bot.y, pol: bot.pol },
         blocks: blocks.map(function (b) { return { kind: b.kind, x: b.x, y: b.y }; }),
         compasses: compasses.map(function (c) { return { x: c.x, y: c.y, dir: c.dir, target: c.target }; }),
+        acPoles: acPoles.slice(),
+        brokenIce: brokenIce.slice(),
+        collectedCrystals: collectedCrystals.slice(),
         doorOpen: isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses }),
         isWarp: false,
-        warpEvents: []
+        warpEvents: [],
+        bounceEvents: [],
+        iceEvents: [],
+        crystalEvents: []
       });
     }
 
@@ -457,18 +683,37 @@
       }
     }
 
+    var acFlipped = false;
+    if (movedAny && !zapped && acIdx !== -1) {
+      acPoles[acIdx] = acPoles[acIdx] === 'S' ? 'N' : 'S';
+      acFlipped = true;
+      if (recordSteps && steps.length > 0) {
+        steps[steps.length - 1].acPoles = acPoles.slice();
+      }
+    }
+
     var endDoorOpen = isDoorOpen(grid, { bot: bot, blocks: blocks, compasses: compasses });
     var doorOpened = !startDoorOpen && endDoorOpen;
-    var won = !zapped && grid[bot.y][bot.x] === 'G';
+    var hasAllCrystalsEnd = allCrystalsCollected({ collectedCrystals: collectedCrystals });
+    var allCrystalsNowCollected = !hadAllCrystalsStart && hasAllCrystalsEnd;
+    var won = !zapped && grid[bot.y][bot.x] === 'G' && hasAllCrystalsEnd;
 
     return {
       bot: bot,
       blocks: blocks,
       compasses: compasses,
+      acPoles: acPoles,
+      brokenIce: brokenIce,
+      collectedCrystals: collectedCrystals,
       movedAny: movedAny,
       botMoved: botMoved,
       zapped: zapped,
       flipped: flipped,
+      acFlipped: acFlipped,
+      bumperHit: bumperHit,
+      iceBroken: iceBroken,
+      crystalCollected: crystalCollected,
+      allCrystalsNowCollected: allCrystalsNowCollected,
       won: won,
       doorOpened: doorOpened,
       compassRotated: compassRotated,
@@ -483,7 +728,7 @@
   function getPreviewEffects(grid, state, mx, my) {
     var H = grid.length;
     var W = grid[0].length;
-    var mType = grid[my] && grid[my][mx];
+    var mType = getMagnetType(grid, state, mx, my);
     if (mType !== 'S' && mType !== 'N') {
       return { rays: [], affected: [], compassPreviews: [] };
     }
@@ -502,7 +747,7 @@
         var y = my + dy * d;
         if (x < 0 || x >= W || y < 0 || y >= H) break;
         var ch = grid[y][x];
-        if (ch === '#' || ch === 'S' || ch === 'N') break;
+        if (ch === '#' || isMagnetChar(ch)) break;
         cells.push({ x: x, y: y });
 
         if (ch === 'K') {
@@ -571,12 +816,15 @@
     var cpKeys = state.compasses
       .map(function (c) { return c.dir; })
       .join('');
-    return state.bot.x + ',' + state.bot.y + ',' + state.bot.pol + '|' + blockKeys + '|' + cpKeys;
+    var acKey = state.acPoles ? state.acPoles.join('') : '';
+    var iceKey = state.brokenIce ? state.brokenIce.join('') : '';
+    var cryKey = state.collectedCrystals ? state.collectedCrystals.join('') : '';
+    return state.bot.x + ',' + state.bot.y + ',' + state.bot.pol + '|' + blockKeys + '|' + cpKeys + '|' + acKey + '|' + iceKey + '|' + cryKey;
   }
 
   function findBestNextMove(grid, state, magnets, maxStates) {
     var limit = typeof maxStates === 'number' ? maxStates : 4000;
-    if (grid[state.bot.y][state.bot.x] === 'G') {
+    if (grid[state.bot.y][state.bot.x] === 'G' && allCrystalsCollected(state)) {
       return { status: 'already_won', movesRemaining: 0 };
     }
 
@@ -596,12 +844,23 @@
         if (res.won) {
           return {
             status: 'ok',
-            magnet: { x: firstMagnet.x, y: firstMagnet.y, type: firstMagnet.type },
+            magnet: {
+              x: firstMagnet.x,
+              y: firstMagnet.y,
+              type: getMagnetType(grid, state, firstMagnet.x, firstMagnet.y)
+            },
             movesRemaining: cur.depth + 1
           };
         }
 
-        var nextState = { bot: res.bot, blocks: res.blocks, compasses: res.compasses };
+        var nextState = {
+          bot: res.bot,
+          blocks: res.blocks,
+          compasses: res.compasses,
+          acPoles: res.acPoles,
+          brokenIce: res.brokenIce,
+          collectedCrystals: res.collectedCrystals
+        };
         var key = encodeState(nextState);
         if (!seen.has(key)) {
           seen.add(key);
@@ -624,6 +883,12 @@
     LEVELS: LEVELS,
     parseLevel: parseLevel,
     isPortalChar: isPortalChar,
+    isMagnetChar: isMagnetChar,
+    isBumperChar: isBumperChar,
+    getMagnetType: getMagnetType,
+    isIceIntact: isIceIntact,
+    allCrystalsCollected: allCrystalsCollected,
+    countRemainingCrystals: countRemainingCrystals,
     findLinkedPortal: findLinkedPortal,
     isDoorOpen: isDoorOpen,
     simulatePulse: simulatePulse,

@@ -141,6 +141,24 @@
     }
   }
 
+  function playBumper() {
+    tone(540, 880, 0.08, 'triangle', 0.13, 0);
+  }
+
+  function playACFlip() {
+    tone(280, 460, 0.09, 'sawtooth', 0.08, 0);
+  }
+
+  function playIceBreak() {
+    tone(920, 420, 0.11, 'triangle', 0.14, 0);
+    tone(1280, 620, 0.08, 'sine', 0.10, 0.025);
+  }
+
+  function playCrystal() {
+    tone(784, 1175, 0.09, 'sine', 0.13, 0);
+    tone(1175, 1568, 0.12, 'sine', 0.12, 0.055);
+  }
+
   root.MagnetSound = {
     isMuted: isMuted,
     setMuted: setMuted,
@@ -157,6 +175,10 @@
     playZap: playZap,
     playWin: playWin,
     playBossWin: playBossWin,
+    playBumper: playBumper,
+    playACFlip: playACFlip,
+    playIceBreak: playIceBreak,
+    playCrystal: playCrystal,
     playPortal: playPortal,
     playPortalBlocked: playPortalBlocked,
     playHint: playHint
